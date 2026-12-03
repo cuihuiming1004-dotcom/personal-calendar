@@ -43,13 +43,13 @@ button{cursor:pointer}
 .week span{background:#e6f2fa;text-align:center;padding:9px 0;font-weight:650}
 .calendar-frame{display:grid;gap:1px;background:#dce2d9;border:1px solid #dce2d9;border-radius:12px;overflow:hidden}
 .day,.empty{min-height:var(--calendar-row-height,76px);background:#fff}
-.day{border:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:start;column-gap:2px;row-gap:4px;padding:6px 3px 4px;text-align:left}
+.day{position:relative;border:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:start;column-gap:2px;row-gap:4px;padding:6px 3px 4px;text-align:left}
 .day:focus-visible{outline:2px solid #24553a;outline-offset:-2px}
 #calendar:not(.selection-cleared) .day[aria-current=date]{background:#e6efe2}
 .sun{color:#b52335}.sat{color:#2057a8}
 .number{grid-area:1 / 1;align-self:baseline;font-size:clamp(13px,4vw,19px);font-weight:700;line-height:1.1}
-.schedule-preview{grid-column:1 / -1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#24553a;font-size:11px;line-height:1.2}
-.schedule-more{grid-column:1 / -1;color:#24553a;font-size:11px;line-height:1}
+.schedule-previews{grid-column:1 / -1;height:0;min-width:0;color:#24553a;font-size:11px;line-height:15px}
+.schedule-preview,.schedule-more{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .term{font-size:11px;line-height:1.12;overflow-wrap:anywhere}
 .lunar{grid-area:1 / 2;align-self:baseline;color:#35443a;text-align:right;white-space:nowrap;font-size:clamp(8px,2.15vw,10px);font-weight:800;line-height:1.1}
 .term{grid-column:1 / -1;color:#24553a;font-weight:700}
@@ -305,6 +305,20 @@ function clearSelection() {
   byId('calendar').classList.add('selection-cleared');
   alignWeek();
 }
+function fitSchedulePreviews(grid) {
+  for (const previews of grid.querySelectorAll('.schedule-previews')) {
+    const cell = previews.parentElement;
+    const lineHeight = Number.parseFloat(getComputedStyle(previews).lineHeight);
+    const bottomPadding = Number.parseFloat(getComputedStyle(cell).paddingBottom);
+    const slots = Math.max(0,Math.floor((cell.clientHeight - previews.offsetTop - bottomPadding) / lineHeight));
+    const lines = Array.from(previews.children);
+    const indicator = lines.pop();
+    const hasOverflow = lines.length > slots;
+    const visible = hasOverflow ? slots - 1 : slots;
+    lines.forEach((line,index) => { line.hidden = index >= visible; });
+    indicator.hidden = !hasOverflow || slots === 0;
+  }
+}
 function alignWeek() {
   const grid = byId('grid');
   const cells = Array.from(grid.children);
@@ -314,6 +328,7 @@ function alignWeek() {
   const gridTop = byId('gridWindow').getBoundingClientRect().top + window.scrollY;
   const rowHeight = Math.max(60,(menuTop - gridTop - weeks) / weeks);
   grid.style.setProperty('--calendar-row-height',rowHeight + 'px');
+  fitSchedulePreviews(grid);
   const index = selectedDay ? cells.findIndex(cell => cell.dataset.date === selectedDay.key) : -1;
   const selected = index >= 0;
   const visibleWeeks = selected
@@ -357,28 +372,35 @@ function render() {
     const lunar = lunarDate(date);
     const lunarLabel = '음력 ' + lunar;
     const term = solarTerms.get(dateKey);
-    const schedules = schedulesForDate(dateKey,entries);
-    const preview = schedules.length ? scheduleTitle(schedules[0].entry) : '';
-    const more = schedules.length - 1;
+    const titles = schedulesForDate(dateKey,entries).map(({entry}) => scheduleTitle(entry));
     const cell = document.createElement('button');
     cell.className = 'day';
     cell.dataset.date = dateKey;
-    cell.setAttribute('aria-label',[koreanDate.format(date),lunarLabel,term,preview,more > 0 && '일정 ' + more + '개 더 있음'].filter(Boolean).join(', '));
+    cell.setAttribute('aria-label',[koreanDate.format(date),lunarLabel,term,titles.length && '일정 ' + titles.length + '개',titles[0]].filter(Boolean).join(', '));
     if (dateKey === key(...today)) cell.setAttribute('aria-current','date');
     const weekdayClass = i % 7 === 0 ? ' sun' : i % 7 === 6 ? ' sat' : '';
-    for (const [style,label] of [['number' + weekdayClass,day],['lunar',lunar],['term',term],['schedule-preview',preview]]) {
+    for (const [style,label] of [['number' + weekdayClass,day],['lunar',lunar],['term',term]]) {
       if (!label) continue;
       const span = document.createElement('span');
       span.className = style;
       span.textContent = label;
       cell.append(span);
     }
-    if (more > 0) {
+    if (titles.length) {
+      const previews = document.createElement('span');
+      previews.className = 'schedule-previews';
+      previews.setAttribute('aria-hidden','true');
+      for (const title of titles) {
+        const line = document.createElement('span');
+        line.className = 'schedule-preview';
+        line.textContent = title;
+        previews.append(line);
+      }
       const dots = document.createElement('span');
       dots.className = 'schedule-more';
       dots.textContent = '...';
-      dots.setAttribute('aria-hidden','true');
-      cell.append(dots);
+      previews.append(dots);
+      cell.append(previews);
     }
     cell.addEventListener('click',() => {
       if (selectedDay?.key === dateKey) {
