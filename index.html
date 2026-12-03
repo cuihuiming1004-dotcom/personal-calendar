@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>개인 달력</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:#f4f5ef;color:#222c25;font:16px system-ui,sans-serif}
+main{width:100%;max-width:480px;margin:auto;touch-action:pan-y pinch-zoom;padding:20px 5px 16px}
+.calendar-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 10px 16px}
+h1{margin:0;font-size:28px;text-align:left}
+#memoSearch{white-space:nowrap}
+#memoSearchDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
+.memo-search-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+#memoSearchMonth{margin:0 0 12px;color:#536157}
+.memo-search-day + .memo-search-day{margin-top:14px}
+.memo-search-day h3{margin:0 0 6px;font-size:15px}
+.memo-search-day ul{list-style:none;margin:0;padding:0}
+h2{margin:0;font-size:21px}
+button{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer}
+.control{background:#fff;border:1px solid #cbd4c8;border-radius:8px;min-height:44px;min-width:44px;padding:4px 6px}
+.week,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
+.week span{background:#f4f5ef;text-align:center;padding:9px 0;font-weight:650}
+.calendar-frame{display:grid;gap:1px;background:#dce2d9;border:1px solid #dce2d9;border-radius:12px;overflow:hidden}
+.day,.empty{min-height:clamp(68px,19vw,90px);background:#fff}
+.day{border:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:start;column-gap:2px;row-gap:4px;padding:6px 3px 4px;text-align:left}
+.day:focus-visible{outline:2px solid #24553a;outline-offset:-2px}
+#calendar:not(.selection-cleared) .day[aria-current=date]{background:#e6efe2}
+.sun{color:#b52335}.sat{color:#2057a8}
+.number{grid-area:1 / 1;align-self:baseline;font-size:clamp(13px,4vw,19px);font-weight:700;line-height:1.1}
+.schedule-preview{grid-column:1 / -1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#24553a;font-size:11px;line-height:1.2}
+.schedule-more{grid-column:1 / -1;color:#24553a;font-size:11px;line-height:1}
+.term{font-size:11px;line-height:1.12;overflow-wrap:anywhere}
+.lunar{grid-area:1 / 2;align-self:baseline;color:#35443a;text-align:right;white-space:nowrap;font-size:clamp(8px,2.15vw,10px);font-weight:800;line-height:1.1}
+.term{grid-column:1 / -1;color:#24553a;font-weight:700}
+.term{font-size:12px;font-weight:800}
+dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:480px;max-height:90dvh;overflow:auto;border:1px solid #d1dbcd;border-radius:18px 18px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom));color:inherit}
+dialog::backdrop{background:#17261b70}
+.primary{background:#24553a;color:white;border-color:#24553a}
+[hidden]{display:none!important}
+@media(max-width:360px){main{padding-inline:0}.day{padding-inline:2px}}
+
+.grid-window{overflow:clip;transition:height .24s ease}
+.grid{position:relative;transition:transform .24s ease}
+.day[aria-pressed=true]{background:#d8e8d5;box-shadow:inset 0 0 0 2px #24553a}
+.agenda{padding:12px 5px}
+#agendaDate{margin:0 0 8px;text-align:center;font-size:13px;color:#536157}
+#addSchedule{display:block;width:min(100%,320px);margin-inline:auto;border-radius:14px}
+#agendaItems{list-style:none;padding:0;margin:0 auto 10px}
+#agendaItems{width:min(100%,320px);margin-inline:auto}
+.agenda-item{border:1px solid #cbd4c8;border-radius:12px;background:#fff;padding:10px 12px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
+.agenda-item:has(button){padding:0}
+.agenda-item button{display:block;width:100%;border:0;background:transparent;padding:10px 12px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
+.agenda-item button span{display:block;margin-top:4px}
+.schedule-title-row{position:relative}
+.schedule-title-row:has(#deleteSchedule:not([hidden])) .schedule-title{padding-inline-end:54px}
+#deleteSchedule{position:absolute;inset:2px 2px auto auto;border:0;background:transparent;font-size:22px}
+.agenda-item + .agenda-item{margin-top:6px}
+.agenda-item p{margin:4px 0 0}
+#agendaItems:empty{display:none}
+@media(prefers-reduced-motion:reduce){.grid-window,.grid{transition:none}}
+
+.detail-header{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
+
+#scheduleDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
+#scheduleDialog .detail-header{margin-bottom:16px;text-align:center}
+.header-action{font-size:24px;line-height:1}
+.schedule-title{width:100%;border:1px solid #abb8a9;border-radius:12px;background:#fff}
+.schedule-title{font:inherit;color:inherit;padding:12px;margin-bottom:12px;min-height:48px}
+.schedule-title::placeholder{color:#6b746b}
+.schedule-title:focus{outline:none}
+.schedule-title:focus::placeholder{color:transparent}
+.schedule-options{border:1px solid #abb8a9;border-radius:12px;background:#fff;padding:0 12px}
+.repeat-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #dce2d9;padding:6px 0}
+.repeat-row select{font:inherit;color:inherit}
+.schedule-notes{display:block;width:100%;border:0;background:transparent;color:inherit;font:inherit;padding:12px 0;resize:vertical}
+.schedule-notes::placeholder{color:#6b746b}
+.schedule-notes:focus{outline:none}
+.schedule-notes:focus::placeholder{color:transparent}
+#scheduleStatus{margin:8px 0 0;color:#a0202e}
+#scheduleStatus:empty{display:none}
+</style>
+</head>
+<body>
+<main id="calendar">
+<header class="calendar-header">
+  <h1 id="monthTitle" aria-live="polite"></h1>
+  <button class="control" id="memoSearch" type="button">메모</button>
+</header>
+<div class="calendar-frame">
+<div class="week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+<div id="gridWindow" class="grid-window"><div id="grid" class="grid" aria-label="월간 달력"></div></div>
+</div>
+<section id="agenda" class="agenda" aria-label="선택한 날짜" hidden>
+  <p id="agendaDate"></p>
+  <ul id="agendaItems"></ul>
+  <button class="control primary" id="addSchedule">+ 일정 추가</button>
+</section>
+</main>
+<dialog id="scheduleDialog" aria-labelledby="scheduleHeading">
+  <form id="scheduleForm">
+    <header class="detail-header">
+      <button class="control header-action" id="scheduleCancel" type="button" aria-label="일정 입력 닫기" autofocus>×</button>
+      <h2 id="scheduleHeading">새 일정</h2>
+      <button class="control primary header-action" type="submit" aria-label="일정 저장">✓</button>
+    </header>
+    <div class="schedule-title-row">
+      <input class="schedule-title" id="scheduleTitle" aria-label="일정 제목" placeholder="제목">
+      <button class="control" id="deleteSchedule" type="button" aria-label="이 일정 삭제" hidden>×</button>
+    </div>
+    <div class="schedule-options">
+      <div class="repeat-row">
+        <label for="scheduleRepeat">반복</label>
+        <select class="control" id="scheduleRepeat">
+          <option value="" selected>없음</option>
+          <option value="daily">매일</option>
+          <option value="weekly">매주</option>
+          <option value="monthly">매월</option>
+          <option value="yearly">매년</option>
+        </select>
+      </div>
+      <textarea class="schedule-notes" id="scheduleNotes" rows="4" aria-label="메모" placeholder="메모"></textarea>
+    </div>
+    <p id="scheduleStatus" role="status"></p>
+  </form>
+</dialog>
+<dialog id="memoSearchDialog" aria-labelledby="memoSearchTitle">
+  <header class="memo-search-header">
+    <h2 id="memoSearchTitle">메모검색</h2>
+    <button class="control header-action" id="memoSearchClose" type="button" aria-label="메모검색 닫기" autofocus>×</button>
+  </header>
+  <p id="memoSearchMonth"></p>
+  <div id="memoSearchResults"></div>
+</dialog>
+<script>
+const byId = id => document.getElementById(id);
+const lunarFormat = new Intl.DateTimeFormat('ko-KR-u-ca-dangi', {
+  month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul'
+});
+const koreanDate = new Intl.DateTimeFormat('ko-KR', {
+  year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Seoul'
+});
+const todayParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul'
+}).formatToParts().map(({type,value}) => [type,value]));
+const today = [Number(todayParts.year), Number(todayParts.month)-1, Number(todayParts.day)];
+const firstYear = 1901;
+const lastYear = 2099;
+const key = (y,m,d) => [y,String(m+1).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
+const seoulNoon = (y,m,d) => new Date(Date.UTC(y,m,d,3));
+const terms = '소한 대한 입춘 우수 경칩 춘분 청명 곡우 입하 소만 망종 하지 소서 대서 입추 처서 백로 추분 한로 상강 입동 소설 대설 동지'.split(' ');
+const termCache = new Map();
+const dayMs = 86400000;
+const radians = degrees => degrees * Math.PI / 180;
+const normalize = degrees => (degrees % 360 + 360) % 360;
+function solarLongitude(time) {
+  const t = (time / dayMs + 2440587.5 - 2451545) / 36525;
+  const meanLongitude = 280.46646 + t * (36000.76983 + t * 0.0003032);
+  const anomaly = radians(357.52911 + t * (35999.05029 - 0.0001537 * t));
+  const center = (1.914602 - t * (0.004817 + 0.000014 * t)) * Math.sin(anomaly)
+    + (0.019993 - 0.000101 * t) * Math.sin(2 * anomaly) + 0.000289 * Math.sin(3 * anomaly);
+  return normalize(meanLongitude + center - 0.00569 - 0.00478 * Math.sin(radians(125.04 - 1934.136 * t)));
+}
+function yearTerms(year) {
+  if (termCache.has(year)) return termCache.get(year);
+  const dates = new Map();
+  terms.forEach((name,index) => {
+    const target = (285 + index * 15) % 360;
+    const guess = Date.UTC(year,0,6) + index * 15.22 * dayMs;
+    let start = guess - 7 * dayMs;
+    let end = guess + 7 * dayMs;
+    while (end - start > 1000) {
+      const middle = (start + end) / 2;
+      if (normalize(solarLongitude(middle) - target + 180) < 180) start = middle;
+      else end = middle;
+    }
+    const date = new Date(end + 9 * 3600000).toISOString().slice(0,10);
+    dates.set(date,name);
+  });
+  termCache.set(year,dates);
+  return dates;
+}
+function lunarDate(date) {
+  const parts = Object.fromEntries(lunarFormat.formatToParts(date).map(({type,value}) => [type,value]));
+  return parts.month + '.' + parts.day;
+}
+let [year,month] = today;
+let selectedDay;
+const weekdays = '일월화수목금토';
+const schedulePrefix = 'personal-calendar.schedule.';
+const scheduleKey = date => schedulePrefix + date;
+function readSchedule(date) {
+  return JSON.parse(localStorage.getItem(scheduleKey(date)) ?? '[]');
+}
+function scheduleEntries() {
+  const entries = new Map();
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (!name?.startsWith(schedulePrefix)) continue;
+    const start = name.slice(schedulePrefix.length);
+    entries.set(start,readSchedule(start));
+  }
+  return entries;
+}
+function schedulesForDate(date,entries) {
+  const items = (entries.get(date) ?? []).map((entry,index) => ({date,index,entry}));
+  for (const [start,scheduled] of entries) {
+    if (start >= date) continue;
+    for (const [index,item] of scheduled.entries()) {
+      if (item.repeat === 'daily' ||
+          (item.repeat === 'weekly' && (Date.parse(date) - Date.parse(start)) % (7 * dayMs) === 0) ||
+          (item.repeat === 'monthly' && date.slice(-2) === start.slice(-2)) ||
+          (item.repeat === 'yearly' && date.slice(5) === start.slice(5))) {
+        items.push({date:start,index,entry:item});
+      }
+    }
+  }
+  return items;
+}
+const scheduleTitle = entry => typeof entry === 'string' ? entry : entry.title;
+function updateAgenda() {
+  const list = byId('agendaItems');
+  list.replaceChildren();
+  let items;
+  try { items = schedulesForDate(selectedDay.key,scheduleEntries()); }
+  catch {
+    const error = document.createElement('li');
+    error.className = 'agenda-item';
+    error.textContent = '저장된 일정을 읽을 수 없습니다.';
+    list.append(error);
+    return;
+  }
+  for (const schedule of items) {
+    const item = document.createElement('li');
+    item.className = 'agenda-item';
+    const button = document.createElement('button');
+    button.type = 'button';
+    const title = document.createElement('strong');
+    title.textContent = scheduleTitle(schedule.entry);
+    button.append(title);
+    if (schedule.entry.notes) {
+      const body = document.createElement('span');
+      body.textContent = schedule.entry.notes;
+      button.append(body);
+    }
+    button.addEventListener('click',() => openSchedule(schedule));
+    item.append(button);
+    list.append(item);
+  }
+}
+function clearSelection() {
+  selectedDay = undefined;
+  byId('calendar').classList.add('selection-cleared');
+  alignWeek();
+}
+function alignWeek() {
+  const grid = byId('grid');
+  const cells = Array.from(grid.children);
+  const index = selectedDay ? cells.findIndex(cell => cell.dataset.date === selectedDay.key) : -1;
+  const first = Math.floor(index / 7) * 7;
+  const row = cells[first];
+  byId('gridWindow').style.height = (row ? row.offsetHeight : grid.offsetHeight) + 'px';
+  grid.style.transform = row ? 'translateY(' + -row.offsetTop + 'px)' : 'none';
+  cells.forEach((cell,i) => {
+    cell.inert = Boolean(row) && (i < first || i >= first + 7);
+    if (cell.dataset.date) cell.setAttribute('aria-pressed',String(i === index));
+  });
+  byId('agenda').hidden = !row;
+}
+function render() {
+  byId('monthTitle').textContent = year + '년 ' + (month + 1) + '월';
+  const grid = byId('grid');
+  grid.replaceChildren();
+  grid.setAttribute('aria-label', year + '년 ' + (month + 1) + '월 달력');
+  const start = seoulNoon(year,month,1).getUTCDay();
+  const days = seoulNoon(year,month+1,0).getUTCDate();
+  const solarTerms = yearTerms(year);
+  let entries;
+  try { entries = scheduleEntries(); }
+  catch { entries = new Map(); }
+  const slots = Math.ceil((start + days) / 7) * 7;
+  for (let i = 0; i < slots; i++) {
+    const day = i - start + 1;
+    if (day < 1 || day > days) {
+      const blank = document.createElement('div');
+      blank.className = 'empty';
+      blank.setAttribute('aria-hidden','true');
+      grid.append(blank);
+      continue;
+    }
+    const date = seoulNoon(year,month,day);
+    const dateKey = key(year,month,day);
+    const lunar = lunarDate(date);
+    const lunarLabel = '음력 ' + lunar;
+    const term = solarTerms.get(dateKey);
+    const schedules = schedulesForDate(dateKey,entries);
+    const preview = schedules.length ? scheduleTitle(schedules[0].entry) : '';
+    const more = schedules.length - 1;
+    const cell = document.createElement('button');
+    cell.className = 'day';
+    cell.dataset.date = dateKey;
+    cell.setAttribute('aria-label',[koreanDate.format(date),lunarLabel,term,preview,more > 0 && '일정 ' + more + '개 더 있음'].filter(Boolean).join(', '));
+    if (dateKey === key(...today)) cell.setAttribute('aria-current','date');
+    const weekdayClass = i % 7 === 0 ? ' sun' : i % 7 === 6 ? ' sat' : '';
+    for (const [style,label] of [['number' + weekdayClass,day],['lunar',lunar],['term',term],['schedule-preview',preview]]) {
+      if (!label) continue;
+      const span = document.createElement('span');
+      span.className = style;
+      span.textContent = label;
+      cell.append(span);
+    }
+    if (more > 0) {
+      const dots = document.createElement('span');
+      dots.className = 'schedule-more';
+      dots.textContent = '...';
+      dots.setAttribute('aria-hidden','true');
+      cell.append(dots);
+    }
+    cell.addEventListener('click',() => {
+      if (selectedDay?.key === dateKey) {
+        clearSelection();
+        return;
+      }
+      selectedDay = {key:dateKey};
+      byId('agendaDate').textContent = year + '년 ' + (month + 1) + '월 ' + day + '일 (' + weekdays[date.getUTCDay()] + ')';
+      alignWeek();
+      updateAgenda();
+    });
+    grid.append(cell);
+  }
+  alignWeek();
+}
+const scheduleDialog = byId('scheduleDialog');
+let scheduleDate;
+let editedSchedule;
+function openSchedule(schedule) {
+  editedSchedule = schedule;
+  scheduleDate = schedule?.date ?? selectedDay.key;
+  byId('scheduleForm').reset();
+  byId('scheduleStatus').textContent = '';
+  byId('scheduleHeading').textContent = schedule ? '일정 수정' : '새 일정';
+  byId('deleteSchedule').hidden = !schedule;
+  if (schedule) {
+    byId('scheduleTitle').value = scheduleTitle(schedule.entry);
+    const repeat = schedule.entry.repeat;
+    byId('scheduleRepeat').value = repeat === 'none' ? '' : repeat ?? '';
+    byId('scheduleNotes').value = schedule.entry.notes ?? '';
+  }
+  scheduleDialog.showModal();
+}
+byId('addSchedule').onclick = () => openSchedule();
+function currentScheduleItems() {
+  const items = readSchedule(scheduleDate);
+  if (editedSchedule && JSON.stringify(items[editedSchedule.index]) !== JSON.stringify(editedSchedule.entry)) {
+    throw new Error('Schedule changed while editing');
+  }
+  return items;
+}
+function finishScheduleChange() {
+  render();
+  if (selectedDay) updateAgenda();
+  scheduleDialog.close();
+  byId('addSchedule').focus();
+}
+byId('deleteSchedule').onclick = () => {
+  if (!editedSchedule || !window.confirm('이 일정과 메모를 삭제할까요? 반복 일정이면 모든 반복 날짜에서 사라집니다.')) return;
+  try {
+    const items = currentScheduleItems();
+    items.splice(editedSchedule.index,1);
+    if (items.length) localStorage.setItem(scheduleKey(scheduleDate),JSON.stringify(items));
+    else localStorage.removeItem(scheduleKey(scheduleDate));
+  } catch {
+    byId('scheduleStatus').textContent = '일정을 삭제하지 못했습니다. 창을 닫고 다시 열어 주세요.';
+    return;
+  }
+  finishScheduleChange();
+};
+byId('scheduleCancel').onclick = () => scheduleDialog.close();
+byId('scheduleForm').onsubmit = event => {
+  event.preventDefault();
+  const title = byId('scheduleTitle').value.trim();
+  if (!title) {
+    byId('scheduleStatus').textContent = '일정 제목을 입력해 주세요.';
+    byId('scheduleTitle').focus();
+    return;
+  }
+  try {
+    const items = currentScheduleItems();
+    const entry = {title, repeat:byId('scheduleRepeat').value, notes:byId('scheduleNotes').value.trim()};
+    items[editedSchedule?.index ?? items.length] = entry;
+    localStorage.setItem(scheduleKey(scheduleDate),JSON.stringify(items));
+  } catch {
+    byId('scheduleStatus').textContent = '일정을 저장하지 못했습니다.';
+    return;
+  }
+  finishScheduleChange();
+};
+window.addEventListener('resize',alignWeek);
+const memoSearchDialog = byId('memoSearchDialog');
+byId('memoSearch').onclick = () => {
+  byId('memoSearchMonth').textContent = byId('monthTitle').textContent;
+  const results = byId('memoSearchResults');
+  results.replaceChildren();
+  let message = '이 달에 기록한 메모가 없습니다.';
+  try {
+    const entries = scheduleEntries();
+    const days = seoulNoon(year,month+1,0).getUTCDate();
+    for (let day = 1; day <= days; day++) {
+      const date = key(year,month,day);
+      const items = schedulesForDate(date,entries).map(({entry}) => entry);
+      const memo = localStorage.getItem('personal-calendar.memo.' + date);
+      if (memo) items.push(memo);
+      if (!items.length) continue;
+      const group = document.createElement('section');
+      group.className = 'memo-search-day';
+      const heading = document.createElement('h3');
+      heading.textContent = day + '일 (' + weekdays[seoulNoon(year,month,day).getUTCDay()] + ')';
+      const list = document.createElement('ul');
+      for (const entry of items) {
+        const item = document.createElement('li');
+        item.className = 'agenda-item';
+        const title = document.createElement('strong');
+        title.textContent = scheduleTitle(entry);
+        item.append(title);
+        if (entry.notes) {
+          const body = document.createElement('p');
+          body.textContent = entry.notes;
+          item.append(body);
+        }
+        list.append(item);
+      }
+      group.append(heading,list);
+      results.append(group);
+    }
+  } catch {
+    results.replaceChildren();
+    message = '저장된 메모를 읽을 수 없습니다.';
+  }
+  if (!results.children.length) {
+    const empty = document.createElement('p');
+    empty.textContent = message;
+    results.append(empty);
+  }
+  memoSearchDialog.showModal();
+};
+byId('memoSearchClose').onclick = () => memoSearchDialog.close();
+document.addEventListener('click', event => {
+  if (!selectedDay || scheduleDialog.open || memoSearchDialog.open ||
+      event.target.closest('.calendar-frame, .agenda-item, #agendaDate, button, dialog')) return;
+  clearSelection();
+});
+function move(delta) {
+  const date = seoulNoon(year,month + delta,1);
+  const newYear = date.getUTCFullYear();
+  if (newYear < firstYear || newYear > lastYear) return;
+  selectedDay = undefined;
+  year = newYear;
+  month = date.getUTCMonth();
+  render();
+}
+
+const calendar = byId('calendar');
+let swipeStart;
+let suppressClick = false;
+calendar.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  suppressClick = false;
+  swipeStart = {id: event.pointerId, x: event.clientX, y: event.clientY};
+});
+calendar.addEventListener('pointercancel', event => {
+  if (swipeStart?.id === event.pointerId) swipeStart = undefined;
+});
+calendar.addEventListener('pointerup', event => {
+  if (swipeStart?.id !== event.pointerId) return;
+  const dx = event.clientX - swipeStart.x;
+  const dy = event.clientY - swipeStart.y;
+  swipeStart = undefined;
+  if (Math.abs(dx) < 45 || Math.abs(dx) < 1.4 * Math.abs(dy)) return;
+  suppressClick = true;
+  move(dx < 0 ? 1 : -1);
+});
+calendar.addEventListener('click', event => {
+  if (!suppressClick || event.detail === 0) return;
+  suppressClick = false;
+  event.stopPropagation();
+}, true);
+render();
+</script>
+</body>
+</html>
+
+
