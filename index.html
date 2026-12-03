@@ -7,13 +7,14 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100dvh;background:#f4f5ef;color:#222c25;font:16px system-ui,sans-serif}
-main{width:100%;max-width:480px;margin:auto;touch-action:pan-y pinch-zoom;padding:20px 5px 16px}
+main{width:100%;max-width:480px;margin:auto;touch-action:pan-y pinch-zoom;padding:20px 5px calc(82px + env(safe-area-inset-bottom))}
 .calendar-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 10px 16px}
 h1{margin:0;font-size:28px;text-align:left}
-.calendar-menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 5px 0}
+.calendar-menu{position:fixed;z-index:1;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:480px;margin-inline:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dce2d9;background:#f4f5ef}
+.calendar-menu button{min-height:46px;font-weight:650}
 .record-filters{display:flex;gap:8px;margin-bottom:14px}
 .record-filters select{flex:1;font:inherit;color:inherit}
-#diaryDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
+#diaryDialog,#ledgerDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
 .diary-nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:14px}
 .diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px 4px;text-align:center}
 .diary-day{min-width:0;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
@@ -33,7 +34,7 @@ button{cursor:pointer}
 .week,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
 .week span{background:#f4f5ef;text-align:center;padding:9px 0;font-weight:650}
 .calendar-frame{display:grid;gap:1px;background:#dce2d9;border:1px solid #dce2d9;border-radius:12px;overflow:hidden}
-.day,.empty{min-height:clamp(68px,19vw,90px);background:#fff}
+.day,.empty{min-height:clamp(76px,20vw,96px);min-height:clamp(76px,11.5svh,104px);background:#fff}
 .day{border:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:start;column-gap:2px;row-gap:4px;padding:6px 3px 4px;text-align:left}
 .day:focus-visible{outline:2px solid #24553a;outline-offset:-2px}
 #calendar:not(.selection-cleared) .day[aria-current=date]{background:#e6efe2}
@@ -106,11 +107,12 @@ dialog::backdrop{background:#17261b70}
   <ul id="agendaItems"></ul>
   <button class="control primary" id="addSchedule">+ 일정 추가</button>
 </section>
+</main>
 <nav class="calendar-menu" aria-label="달력 메뉴">
   <button class="control" id="memoSearch" type="button">메모</button>
   <button class="control" id="diaryOpen" type="button">일기장</button>
+  <button class="control" id="ledgerOpen" type="button">가계부</button>
 </nav>
-</main>
 <dialog id="scheduleDialog" aria-labelledby="scheduleHeading">
   <form id="scheduleForm">
     <header class="detail-header">
@@ -161,6 +163,12 @@ dialog::backdrop{background:#17261b70}
   </nav>
   <div class="week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
   <div class="diary-grid" id="diaryGrid"></div>
+</dialog>
+<dialog id="ledgerDialog" aria-labelledby="ledgerTitle">
+  <header class="memo-search-header">
+    <h2 id="ledgerTitle">가계부</h2>
+    <button class="control header-action" id="ledgerClose" type="button" aria-label="가계부 닫기" autofocus>×</button>
+  </header>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
@@ -520,9 +528,12 @@ byId('diaryOpen').onclick = () => {
 byId('diaryPrev').onclick = () => moveDiary(-1);
 byId('diaryNext').onclick = () => moveDiary(1);
 byId('diaryClose').onclick = () => diaryDialog.close();
+const ledgerDialog = byId('ledgerDialog');
+byId('ledgerOpen').onclick = () => ledgerDialog.showModal();
+byId('ledgerClose').onclick = () => ledgerDialog.close();
 byId('memoSearchClose').onclick = () => memoSearchDialog.close();
 document.addEventListener('click', event => {
-  if (!selectedDay || scheduleDialog.open || memoSearchDialog.open || diaryDialog.open ||
+  if (!selectedDay || scheduleDialog.open || memoSearchDialog.open || diaryDialog.open || ledgerDialog.open ||
       event.target.closest('.calendar-frame, .agenda-item, #agendaDate, button, dialog')) return;
   clearSelection();
 });
