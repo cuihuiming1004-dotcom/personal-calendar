@@ -20,10 +20,12 @@ h1{margin:0;font-size:28px;text-align:left}
 .menu-icon::after{content:'';position:absolute;inset:4px 3px auto;height:1.5px;background:currentColor;box-shadow:0 4px currentColor,0 8px currentColor}
 .diary-icon::after{inset:0 auto 0 50%;width:1.5px;height:auto;box-shadow:none}
 .ledger-icon::after{inset:4px 3px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;background:linear-gradient(90deg,transparent 45%,currentColor 45% 55%,transparent 55%);height:auto;box-shadow:none}
-.record-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 20px}
-.record-nav .control{border-radius:50%;width:44px;height:44px;padding:0;color:#435f72}
+.record-nav{--record-month-size:20px;display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 20px}
+#memoSearchClose{margin-inline-start:auto}
+.record-nav .control{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:#435f72}
+.record-nav .control span{display:grid;place-items:center;width:var(--record-month-size);height:var(--record-month-size);border:1px solid currentColor;border-radius:50%;font-size:12px;line-height:1}
 .record-nav .control:disabled{opacity:.4}
-#recordMonthLabel{font-size:20px}
+#recordMonthLabel{font-size:var(--record-month-size)}
 #memoSearchResults ul{padding:0;margin:0;list-style:none}
 .record-memo{position:relative;padding:10px 8px 10px 20px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .record-memo + .record-memo{border-top:1px solid #e0e8ed}
@@ -157,15 +159,14 @@ dialog::backdrop{background:#17261b70}
     <p id="scheduleStatus" role="status"></p>
   </form>
 </dialog>
-<dialog id="memoSearchDialog" aria-labelledby="memoSearchTitle">
+<dialog id="memoSearchDialog" aria-label="기록장">
   <header class="memo-search-header">
-    <h2 id="memoSearchTitle">기록장</h2>
     <button class="control header-action" id="memoSearchClose" type="button" aria-label="기록장 닫기" autofocus>×</button>
   </header>
   <nav class="record-nav" aria-label="기록장 월 이동">
-    <button class="control" id="recordPrev" type="button" aria-label="이전 달">〈</button>
+    <button class="control" id="recordPrev" type="button" aria-label="이전 달"><span aria-hidden="true">〈</span></button>
     <strong id="recordMonthLabel" aria-live="polite"></strong>
-    <button class="control" id="recordNext" type="button" aria-label="다음 달">〉</button>
+    <button class="control" id="recordNext" type="button" aria-label="다음 달"><span aria-hidden="true">〉</span></button>
   </nav>
   <div id="memoSearchResults"></div>
 </dialog>
