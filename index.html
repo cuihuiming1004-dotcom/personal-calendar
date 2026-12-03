@@ -20,8 +20,16 @@ h1{margin:0;font-size:28px;text-align:left}
 .menu-icon::after{content:'';position:absolute;inset:4px 3px auto;height:1.5px;background:currentColor;box-shadow:0 4px currentColor,0 8px currentColor}
 .diary-icon::after{inset:0 auto 0 50%;width:1.5px;height:auto;box-shadow:none}
 .ledger-icon::after{inset:4px 3px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;background:linear-gradient(90deg,transparent 45%,currentColor 45% 55%,transparent 55%);height:auto;box-shadow:none}
-.record-filters{display:flex;gap:8px;margin-bottom:14px}
-.record-filters select{flex:1;font:inherit;color:inherit}
+.record-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 20px}
+.record-nav .control{border-radius:50%;width:44px;height:44px;padding:0;color:#435f72}
+.record-nav .control:disabled{opacity:.4}
+#recordMonthLabel{font-size:20px}
+#memoSearchResults ul{padding:0;margin:0;list-style:none}
+.record-memo{position:relative;padding:10px 8px 10px 20px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.record-memo + .record-memo{border-top:1px solid #e0e8ed}
+.record-memo::before{content:'';position:absolute;inset:7px auto 7px 4px;width:4px;border-radius:4px;background:#76a9c9}
+.record-memo:nth-child(3n + 2)::before{background:#a390c8}
+.record-memo:nth-child(3n)::before{background:#83b29e}
 #diaryDialog,#ledgerDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
 .diary-nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:14px}
 .diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px 4px;text-align:center}
@@ -29,12 +37,8 @@ h1{margin:0;font-size:28px;text-align:left}
 .diary-circle{display:grid;place-items:center;width:min(100%,44px);aspect-ratio:1;border-radius:50%;background:#edf3ee}
 .diary-day[aria-current=date]{font-weight:700;color:#24553a}
 .diary-day[aria-current=date] .diary-circle{border:2px dashed #82b499}
-#memoSearchDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
+#memoSearchDialog{inset:0;margin:auto;width:100%;max-width:480px;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding-top:calc(16px + env(safe-area-inset-top))}
 .memo-search-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
-#memoSearchMonth{margin:0 0 12px;color:#536157}
-.memo-search-day + .memo-search-day{margin-top:14px}
-.memo-search-day h3{margin:0 0 6px;font-size:15px}
-.memo-search-day ul{list-style:none;margin:0;padding:0}
 h2{margin:0;font-size:21px}
 button{font:inherit;color:inherit;touch-action:manipulation}
 button{cursor:pointer}
@@ -158,10 +162,11 @@ dialog::backdrop{background:#17261b70}
     <h2 id="memoSearchTitle">기록장</h2>
     <button class="control header-action" id="memoSearchClose" type="button" aria-label="기록장 닫기" autofocus>×</button>
   </header>
-  <div class="record-filters" aria-label="기록장 검색">
-    <select class="control" id="recordYear" aria-label="연도"></select>
-    <select class="control" id="recordMonth" aria-label="월"></select>
-  </div>
+  <nav class="record-nav" aria-label="기록장 월 이동">
+    <button class="control" id="recordPrev" type="button" aria-label="이전 달">〈</button>
+    <strong id="recordMonthLabel" aria-live="polite"></strong>
+    <button class="control" id="recordNext" type="button" aria-label="다음 달">〉</button>
+  </nav>
   <div id="memoSearchResults"></div>
 </dialog>
 <dialog id="diaryDialog" aria-labelledby="diaryTitle">
@@ -535,55 +540,55 @@ byId('scheduleForm').onsubmit = event => {
 };
 window.addEventListener('resize',alignWeek);
 const memoSearchDialog = byId('memoSearchDialog');
-const recordYear = byId('recordYear');
-const recordMonth = byId('recordMonth');
-for (let y = firstYear; y <= lastYear; y++) recordYear.add(new Option(y + '년',y));
-for (let m = 0; m < 12; m++) recordMonth.add(new Option((m + 1) + '월',m));
+let recordYear;
+let recordMonth;
 function showMonthlyRecords() {
-  const year = Number(recordYear.value);
-  const month = Number(recordMonth.value);
+  byId('recordMonthLabel').textContent = recordYear + '년 ' + (recordMonth + 1) + '월';
+  byId('recordPrev').disabled = recordYear === firstYear && recordMonth === 0;
+  byId('recordNext').disabled = recordYear === lastYear && recordMonth === 11;
   const results = byId('memoSearchResults');
   results.replaceChildren();
+  const list = document.createElement('ul');
   let message = '이 달에 기록한 메모가 없습니다.';
   try {
-    const days = seoulNoon(year,month+1,0).getUTCDate();
+    const days = seoulNoon(recordYear,recordMonth+1,0).getUTCDate();
     for (let day = 1; day <= days; day++) {
-      const date = key(year,month,day);
+      const date = key(recordYear,recordMonth,day);
       const items = readSchedule(date).map(entry => entry.notes?.trim()).filter(Boolean);
-      const memo = localStorage.getItem('personal-calendar.memo.' + date);
+      const memo = localStorage.getItem('personal-calendar.memo.' + date)?.trim();
       if (memo) items.push(memo);
-      if (!items.length) continue;
-      const group = document.createElement('section');
-      group.className = 'memo-search-day';
-      const heading = document.createElement('h3');
-      heading.textContent = day + '일 (' + weekdays[seoulNoon(year,month,day).getUTCDay()] + ')';
-      const list = document.createElement('ul');
       for (const text of items) {
         const item = document.createElement('li');
-        item.className = 'agenda-item';
+        item.className = 'record-memo';
         item.textContent = text;
         list.append(item);
       }
-      group.append(heading,list);
-      results.append(group);
+    }
+    if (list.children.length) {
+      results.append(list);
+      return;
     }
   } catch {
-    results.replaceChildren();
     message = '저장된 메모를 읽을 수 없습니다.';
   }
-  if (!results.children.length) {
-    const empty = document.createElement('p');
-    empty.textContent = message;
-    results.append(empty);
-  }
+  const empty = document.createElement('p');
+  empty.textContent = message;
+  results.append(empty);
 }
-recordYear.onchange = showMonthlyRecords;
-recordMonth.onchange = showMonthlyRecords;
+function moveRecords(delta) {
+  const date = seoulNoon(recordYear,recordMonth + delta,1);
+  recordYear = date.getUTCFullYear();
+  recordMonth = date.getUTCMonth();
+  showMonthlyRecords();
+  memoSearchDialog.scrollTop = 0;
+}
+byId('recordPrev').onclick = () => moveRecords(-1);
+byId('recordNext').onclick = () => moveRecords(1);
 byId('memoSearch').onclick = () => {
-  recordYear.value = year;
-  recordMonth.value = month;
+  [recordYear,recordMonth] = [year,month];
   showMonthlyRecords();
   memoSearchDialog.showModal();
+  memoSearchDialog.scrollTop = 0;
 };
 const diaryDialog = byId('diaryDialog');
 let diaryYear;
