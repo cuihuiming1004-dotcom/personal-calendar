@@ -63,11 +63,17 @@ dialog::backdrop{background:#17261b70}
 .grid-window{overflow:clip;transition:height .24s ease}
 .grid{position:relative;transition:transform .24s ease}
 .day[aria-pressed=true]{background:#d8e8d5;box-shadow:inset 0 0 0 2px #24553a}
-.agenda{padding:12px 5px}
-#agendaDate{margin:0 0 8px;text-align:center;font-size:13px;color:#536157}
+.agenda{padding:12px 0}
+#agendaDate{margin:0;padding:8px 12px;text-align:left;font-size:14px;font-weight:700;color:#304d61;background:#e6f2fa;border-radius:10px 10px 0 0}
+#agendaItems + #addSchedule{margin-top:10px}
 #addSchedule{display:block;width:min(100%,320px);margin-inline:auto;border-radius:14px}
-#agendaItems{list-style:none;padding:0;margin:0 auto 10px}
-#agendaItems{width:min(100%,320px);margin-inline:auto}
+#agendaItems{list-style:none;padding:0;margin:0;background:#fff;border-radius:0 0 10px 10px;overflow:hidden}
+#agendaItems .agenda-item{border:0;border-radius:0;margin:0}
+#agendaItems .agenda-item + .agenda-item{border-top:1px solid #e0e8ed}
+#agendaItems button{position:relative;min-height:48px;padding:10px 12px 10px 27px}
+#agendaItems button::before{content:'';position:absolute;inset:7px auto 7px 12px;width:5px;border-radius:4px;background:#76a9c9}
+#agendaItems li:nth-child(3n + 2) button::before{background:#a390c8}
+#agendaItems li:nth-child(3n) button::before{background:#83b29e}
 .agenda-item{border:1px solid #cbd4c8;border-radius:12px;background:#fff;padding:10px 12px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
 .agenda-item:has(button){padding:0}
 .agenda-item button{display:block;width:100%;border:0;background:transparent;padding:10px 12px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
@@ -309,15 +315,21 @@ function alignWeek() {
   const rowHeight = Math.max(60,(menuTop - gridTop - weeks) / weeks);
   grid.style.setProperty('--calendar-row-height',rowHeight + 'px');
   const index = selectedDay ? cells.findIndex(cell => cell.dataset.date === selectedDay.key) : -1;
-  const first = Math.floor(index / 7) * 7;
-  const row = cells[first];
-  byId('gridWindow').style.height = (row ? row.offsetHeight : grid.offsetHeight) + 'px';
-  grid.style.transform = row ? 'translateY(' + -row.offsetTop + 'px)' : 'none';
+  const selected = index >= 0;
+  const visibleWeeks = selected
+    ? Math.max(1,Math.min(weeks - 1,weeks - Math.round(window.innerHeight / (3 * (rowHeight + 1)))))
+    : weeks;
+  const first = selected ? Math.min(Math.floor(index / 7),weeks - visibleWeeks) * 7 : 0;
+  const end = first + visibleWeeks * 7;
+  const top = cells[first].offsetTop;
+  const lastRow = cells[end - 7];
+  byId('gridWindow').style.height = (lastRow.offsetTop + lastRow.offsetHeight - top) + 'px';
+  grid.style.transform = top ? 'translateY(' + -top + 'px)' : 'none';
   cells.forEach((cell,i) => {
-    cell.inert = Boolean(row) && (i < first || i >= first + 7);
+    cell.inert = i < first || i >= end;
     if (cell.dataset.date) cell.setAttribute('aria-pressed',String(i === index));
   });
-  byId('agenda').hidden = !row;
+  byId('agenda').hidden = !selected;
 }
 function render() {
   byId('monthTitle').textContent = year + '년 ' + (month + 1) + '월';
