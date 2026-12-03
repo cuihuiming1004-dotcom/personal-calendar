@@ -6,12 +6,17 @@
 <title>개인 달력</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;background:#f4f5ef;color:#222c25;font:16px system-ui,sans-serif}
-main{width:100%;max-width:480px;margin:auto;touch-action:pan-y pinch-zoom;padding:20px 5px calc(82px + env(safe-area-inset-bottom))}
+body{margin:0;min-height:100dvh;background:#eff8fe;color:#222c25;font:16px system-ui,sans-serif}
+main{width:100%;max-width:480px;margin:auto;touch-action:pan-y pinch-zoom;padding:20px 5px calc(104px + env(safe-area-inset-bottom))}
 .calendar-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 10px 16px}
 h1{margin:0;font-size:28px;text-align:left}
-.calendar-menu{position:fixed;z-index:1;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:480px;margin-inline:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dce2d9;background:#f4f5ef}
-.calendar-menu button{min-height:46px;font-weight:650}
+.calendar-menu{position:fixed;z-index:1;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:480px;margin-inline:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #cedde6;background:#f6fafd}
+.calendar-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:60px;border:1px solid #cfdee7;border-radius:11px;background:#e3eef5;color:#435f72;font-size:14px;font-weight:700}
+.calendar-menu button:active{background:#d4e6f1}
+.menu-icon{display:block;position:relative;width:18px;height:18px;border:1.5px solid currentColor;border-radius:3px}
+.menu-icon::after{content:'';position:absolute;inset:4px 3px auto;height:1.5px;background:currentColor;box-shadow:0 4px currentColor,0 8px currentColor}
+.diary-icon::after{inset:0 auto 0 50%;width:1.5px;height:auto;box-shadow:none}
+.ledger-icon::after{inset:4px 3px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;background:linear-gradient(90deg,transparent 45%,currentColor 45% 55%,transparent 55%);height:auto;box-shadow:none}
 .record-filters{display:flex;gap:8px;margin-bottom:14px}
 .record-filters select{flex:1;font:inherit;color:inherit}
 #diaryDialog,#ledgerDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
@@ -32,7 +37,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 button{cursor:pointer}
 .control{background:#fff;border:1px solid #cbd4c8;border-radius:8px;min-height:44px;min-width:44px;padding:4px 6px}
 .week,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
-.week span{background:#f4f5ef;text-align:center;padding:9px 0;font-weight:650}
+.week span{background:#e6f2fa;text-align:center;padding:9px 0;font-weight:650}
 .calendar-frame{display:grid;gap:1px;background:#dce2d9;border:1px solid #dce2d9;border-radius:12px;overflow:hidden}
 .day,.empty{min-height:clamp(76px,20vw,96px);min-height:clamp(76px,11.5svh,104px);background:#fff}
 .day{border:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:start;column-gap:2px;row-gap:4px;padding:6px 3px 4px;text-align:left}
@@ -109,9 +114,9 @@ dialog::backdrop{background:#17261b70}
 </section>
 </main>
 <nav class="calendar-menu" aria-label="달력 메뉴">
-  <button class="control" id="memoSearch" type="button">메모</button>
-  <button class="control" id="diaryOpen" type="button">일기장</button>
-  <button class="control" id="ledgerOpen" type="button">가계부</button>
+  <button class="control" id="memoSearch" type="button"><span class="menu-icon" aria-hidden="true"></span>메모</button>
+  <button class="control" id="diaryOpen" type="button"><span class="menu-icon diary-icon" aria-hidden="true"></span>일기장</button>
+  <button class="control" id="ledgerOpen" type="button"><span class="menu-icon ledger-icon" aria-hidden="true"></span>가계부</button>
 </nav>
 <dialog id="scheduleDialog" aria-labelledby="scheduleHeading">
   <form id="scheduleForm">
