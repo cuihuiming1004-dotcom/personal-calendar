@@ -29,6 +29,7 @@ h1{margin:0;font-size:28px;text-align:left}
 #recordMonthLabel{font-size:var(--record-month-size);white-space:nowrap}
 #memoSearchResults ul{padding:0;margin:0;list-style:none}
 .record-memo{position:relative;padding:10px 8px 10px 20px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.record-entry + .record-entry{margin-top:7px}
 .record-memo strong{display:block}
 .record-memo p{margin:0}
 .record-memo strong + p{margin-top:3px}
@@ -565,10 +566,12 @@ function showMonthlyRecords() {
       }));
       const memo = localStorage.getItem('personal-calendar.memo.' + date)?.trim();
       if (memo) items.push({notes:memo});
+      const group = document.createElement('li');
+      group.className = 'record-memo';
       for (const {title,notes} of items) {
         if (!title && !notes) continue;
-        const item = document.createElement('li');
-        item.className = 'record-memo';
+        const item = document.createElement('div');
+        item.className = 'record-entry';
         if (title) {
           const heading = document.createElement('strong');
           heading.textContent = title;
@@ -579,8 +582,9 @@ function showMonthlyRecords() {
           body.textContent = notes;
           item.append(body);
         }
-        list.append(item);
+        group.append(item);
       }
+      if (group.children.length) list.append(group);
     }
     if (list.children.length) {
       results.append(list);
