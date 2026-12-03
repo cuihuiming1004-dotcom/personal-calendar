@@ -10,7 +10,16 @@ body{margin:0;min-height:100dvh;background:#f4f5ef;color:#222c25;font:16px syste
 main{width:100%;max-width:480px;margin:auto;touch-action:pan-y pinch-zoom;padding:20px 5px 16px}
 .calendar-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 10px 16px}
 h1{margin:0;font-size:28px;text-align:left}
-#memoSearch{white-space:nowrap}
+.calendar-menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 5px 0}
+.record-filters{display:flex;gap:8px;margin-bottom:14px}
+.record-filters select{flex:1;font:inherit;color:inherit}
+#diaryDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
+.diary-nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:14px}
+.diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px 4px;text-align:center}
+.diary-day{min-width:0;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
+.diary-circle{display:grid;place-items:center;width:min(100%,44px);aspect-ratio:1;border-radius:50%;background:#edf3ee}
+.diary-day[aria-current=date]{font-weight:700;color:#24553a}
+.diary-day[aria-current=date] .diary-circle{border:2px dashed #82b499}
 #memoSearchDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
 .memo-search-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
 #memoSearchMonth{margin:0 0 12px;color:#536157}
@@ -87,7 +96,6 @@ dialog::backdrop{background:#17261b70}
 <main id="calendar">
 <header class="calendar-header">
   <h1 id="monthTitle" aria-live="polite"></h1>
-  <button class="control" id="memoSearch" type="button">메모</button>
 </header>
 <div class="calendar-frame">
 <div class="week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
@@ -98,6 +106,10 @@ dialog::backdrop{background:#17261b70}
   <ul id="agendaItems"></ul>
   <button class="control primary" id="addSchedule">+ 일정 추가</button>
 </section>
+<nav class="calendar-menu" aria-label="달력 메뉴">
+  <button class="control" id="memoSearch" type="button">메모</button>
+  <button class="control" id="diaryOpen" type="button">일기장</button>
+</nav>
 </main>
 <dialog id="scheduleDialog" aria-labelledby="scheduleHeading">
   <form id="scheduleForm">
@@ -128,11 +140,27 @@ dialog::backdrop{background:#17261b70}
 </dialog>
 <dialog id="memoSearchDialog" aria-labelledby="memoSearchTitle">
   <header class="memo-search-header">
-    <h2 id="memoSearchTitle">메모검색</h2>
-    <button class="control header-action" id="memoSearchClose" type="button" aria-label="메모검색 닫기" autofocus>×</button>
+    <h2 id="memoSearchTitle">기록장</h2>
+    <button class="control header-action" id="memoSearchClose" type="button" aria-label="기록장 닫기" autofocus>×</button>
   </header>
-  <p id="memoSearchMonth"></p>
+  <div class="record-filters" aria-label="기록장 검색">
+    <select class="control" id="recordYear" aria-label="연도"></select>
+    <select class="control" id="recordMonth" aria-label="월"></select>
+  </div>
   <div id="memoSearchResults"></div>
+</dialog>
+<dialog id="diaryDialog" aria-labelledby="diaryTitle">
+  <header class="memo-search-header">
+    <h2 id="diaryTitle">일기장</h2>
+    <button class="control header-action" id="diaryClose" type="button" aria-label="일기장 닫기" autofocus>×</button>
+  </header>
+  <nav class="diary-nav" aria-label="일기장 달력 이동">
+    <button class="control" id="diaryPrev" type="button" aria-label="이전 달">〈</button>
+    <strong id="diaryMonthLabel" aria-live="polite"></strong>
+    <button class="control" id="diaryNext" type="button" aria-label="다음 달">〉</button>
+  </nav>
+  <div class="week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+  <div class="diary-grid" id="diaryGrid"></div>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
@@ -399,8 +427,13 @@ byId('scheduleForm').onsubmit = event => {
 };
 window.addEventListener('resize',alignWeek);
 const memoSearchDialog = byId('memoSearchDialog');
-byId('memoSearch').onclick = () => {
-  byId('memoSearchMonth').textContent = byId('monthTitle').textContent;
+const recordYear = byId('recordYear');
+const recordMonth = byId('recordMonth');
+for (let y = firstYear; y <= lastYear; y++) recordYear.add(new Option(y + '년',y));
+for (let m = 0; m < 12; m++) recordMonth.add(new Option((m + 1) + '월',m));
+function showMonthlyRecords() {
+  const year = Number(recordYear.value);
+  const month = Number(recordMonth.value);
   const results = byId('memoSearchResults');
   results.replaceChildren();
   let message = '이 달에 기록한 메모가 없습니다.';
@@ -443,11 +476,61 @@ byId('memoSearch').onclick = () => {
     empty.textContent = message;
     results.append(empty);
   }
+}
+recordYear.onchange = showMonthlyRecords;
+recordMonth.onchange = showMonthlyRecords;
+byId('memoSearch').onclick = () => {
+  recordYear.value = year;
+  recordMonth.value = month;
+  showMonthlyRecords();
   memoSearchDialog.showModal();
 };
+const diaryDialog = byId('diaryDialog');
+let diaryYear;
+let diaryMonth;
+function renderDiary() {
+  byId('diaryMonthLabel').textContent = diaryYear + '.' + String(diaryMonth + 1).padStart(2,'0');
+  byId('diaryPrev').disabled = diaryYear === firstYear && diaryMonth === 0;
+  byId('diaryNext').disabled = diaryYear === lastYear && diaryMonth === 11;
+  const grid = byId('diaryGrid');
+  grid.replaceChildren();
+  const first = seoulNoon(diaryYear,diaryMonth,1).getUTCDay();
+  const days = seoulNoon(diaryYear,diaryMonth+1,0).getUTCDate();
+  for (let index = 0; index < first; index++) {
+    const blank = document.createElement('span');
+    blank.setAttribute('aria-hidden','true');
+    grid.append(blank);
+  }
+  for (let day = 1; day <= days; day++) {
+    const cell = document.createElement('div');
+    cell.className = 'diary-day';
+    const circle = document.createElement('span');
+    circle.className = 'diary-circle';
+    circle.setAttribute('aria-hidden','true');
+    if (key(diaryYear,diaryMonth,day) === key(...today)) cell.setAttribute('aria-current','date');
+    const label = document.createElement('span');
+    label.textContent = day;
+    cell.append(circle,label);
+    grid.append(cell);
+  }
+}
+function moveDiary(delta) {
+  const date = seoulNoon(diaryYear,diaryMonth + delta,1);
+  diaryYear = date.getUTCFullYear();
+  diaryMonth = date.getUTCMonth();
+  renderDiary();
+}
+byId('diaryOpen').onclick = () => {
+  [diaryYear,diaryMonth] = [year,month];
+  renderDiary();
+  diaryDialog.showModal();
+};
+byId('diaryPrev').onclick = () => moveDiary(-1);
+byId('diaryNext').onclick = () => moveDiary(1);
+byId('diaryClose').onclick = () => diaryDialog.close();
 byId('memoSearchClose').onclick = () => memoSearchDialog.close();
 document.addEventListener('click', event => {
-  if (!selectedDay || scheduleDialog.open || memoSearchDialog.open ||
+  if (!selectedDay || scheduleDialog.open || memoSearchDialog.open || diaryDialog.open ||
       event.target.closest('.calendar-frame, .agenda-item, #agendaDate, button, dialog')) return;
   clearSelection();
 });
@@ -490,5 +573,4 @@ render();
 </script>
 </body>
 </html>
-
 
