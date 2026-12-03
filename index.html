@@ -29,6 +29,9 @@ h1{margin:0;font-size:28px;text-align:left}
 #recordMonthLabel{font-size:var(--record-month-size);white-space:nowrap}
 #memoSearchResults ul{padding:0;margin:0;list-style:none}
 .record-memo{position:relative;padding:10px 8px 10px 20px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.record-memo strong{display:block}
+.record-memo p{margin:0}
+.record-memo strong + p{margin-top:3px}
 .record-memo + .record-memo{border-top:1px solid #e0e8ed}
 .record-memo::before{content:'';position:absolute;inset:7px auto 7px 4px;width:4px;border-radius:4px;background:#76a9c9}
 .record-memo:nth-child(3n + 2)::before{background:#a390c8}
@@ -556,13 +559,26 @@ function showMonthlyRecords() {
     const days = seoulNoon(recordYear,recordMonth+1,0).getUTCDate();
     for (let day = 1; day <= days; day++) {
       const date = key(recordYear,recordMonth,day);
-      const items = readSchedule(date).map(entry => entry.notes?.trim()).filter(Boolean);
+      const items = readSchedule(date).map(entry => ({
+        title:scheduleTitle(entry)?.trim(),
+        notes:entry.notes?.trim()
+      }));
       const memo = localStorage.getItem('personal-calendar.memo.' + date)?.trim();
-      if (memo) items.push(memo);
-      for (const text of items) {
+      if (memo) items.push({notes:memo});
+      for (const {title,notes} of items) {
+        if (!title && !notes) continue;
         const item = document.createElement('li');
         item.className = 'record-memo';
-        item.textContent = text;
+        if (title) {
+          const heading = document.createElement('strong');
+          heading.textContent = title;
+          item.append(heading);
+        }
+        if (notes) {
+          const body = document.createElement('p');
+          body.textContent = notes;
+          item.append(body);
+        }
         list.append(item);
       }
     }
