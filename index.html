@@ -438,11 +438,10 @@ function showMonthlyRecords() {
   results.replaceChildren();
   let message = '이 달에 기록한 메모가 없습니다.';
   try {
-    const entries = scheduleEntries();
     const days = seoulNoon(year,month+1,0).getUTCDate();
     for (let day = 1; day <= days; day++) {
       const date = key(year,month,day);
-      const items = schedulesForDate(date,entries).map(({entry}) => entry);
+      const items = readSchedule(date).map(entry => entry.notes?.trim()).filter(Boolean);
       const memo = localStorage.getItem('personal-calendar.memo.' + date);
       if (memo) items.push(memo);
       if (!items.length) continue;
@@ -451,17 +450,10 @@ function showMonthlyRecords() {
       const heading = document.createElement('h3');
       heading.textContent = day + '일 (' + weekdays[seoulNoon(year,month,day).getUTCDay()] + ')';
       const list = document.createElement('ul');
-      for (const entry of items) {
+      for (const text of items) {
         const item = document.createElement('li');
         item.className = 'agenda-item';
-        const title = document.createElement('strong');
-        title.textContent = scheduleTitle(entry);
-        item.append(title);
-        if (entry.notes) {
-          const body = document.createElement('p');
-          body.textContent = entry.notes;
-          item.append(body);
-        }
+        item.textContent = text;
         list.append(item);
       }
       group.append(heading,list);
