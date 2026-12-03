@@ -50,10 +50,9 @@ button{cursor:pointer}
 .number{grid-area:1 / 1;align-self:baseline;font-size:clamp(13px,4vw,19px);font-weight:700;line-height:1.1}
 .schedule-previews{grid-column:1 / -1;height:0;min-width:0;color:#24553a;font-size:11px;line-height:15px}
 .schedule-preview,.schedule-more{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.term{font-size:11px;line-height:1.12;overflow-wrap:anywhere}
+.term,.holiday-label{grid-column:1 / -1;color:#b52335;font-size:11px;line-height:15px;overflow-wrap:anywhere}
+.day-holiday .number{color:#b52335}
 .lunar{grid-area:1 / 2;align-self:baseline;color:#35443a;text-align:right;white-space:nowrap;font-size:clamp(8px,2.15vw,10px);font-weight:800;line-height:1.1}
-.term{grid-column:1 / -1;color:#24553a;font-weight:700}
-.term{font-size:12px;font-weight:800}
 dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:480px;max-height:90dvh;overflow:auto;border:1px solid #d1dbcd;border-radius:18px 18px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom));color:inherit}
 dialog::backdrop{background:#17261b70}
 .primary{background:#24553a;color:white;border-color:#24553a}
@@ -236,6 +235,57 @@ function lunarDate(date) {
   const parts = Object.fromEntries(lunarFormat.formatToParts(date).map(({type,value}) => [type,value]));
   return parts.month + '.' + parts.day;
 }
+const holidayCache = new Map();
+function yearHolidays(year) {
+  if (holidayCache.has(year)) return holidayCache.get(year);
+  const days = new Map();
+  const groups = [];
+  function add(date,name) {
+    const key = date.toISOString().slice(0,10);
+    days.set(key,[...(days.get(key) ?? []),name]);
+  }
+  function holiday(date,name,substitute = '',offsets = [0]) {
+    const dates = offsets.map(offset => new Date(date.getTime() + offset * dayMs));
+    dates.forEach(day => add(day,name));
+    if (substitute) groups.push({dates,substitute});
+  }
+  const nationalSubstitute = year >= 2021 ? 'weekend' : '';
+  holiday(seoulNoon(year,0,1),'신정');
+  holiday(seoulNoon(year,2,1),'삼일절',year >= 2022 ? 'weekend' : '');
+  if (year >= 2026) holiday(seoulNoon(year,4,1),'노동절','weekend');
+  holiday(seoulNoon(year,4,5),'어린이날',year >= 2014 ? 'weekend' : '');
+  holiday(seoulNoon(year,5,6),'현충일');
+  if (year >= 2026 || year <= 2007) holiday(seoulNoon(year,6,17),'제헌절',year >= 2026 ? 'weekend' : '');
+  holiday(seoulNoon(year,7,15),'광복절',nationalSubstitute);
+  holiday(seoulNoon(year,9,3),'개천절',nationalSubstitute);
+  if (year >= 2013 || year <= 1990) holiday(seoulNoon(year,9,9),'한글날',nationalSubstitute);
+  holiday(seoulNoon(year,11,25),'성탄절',year >= 2023 ? 'weekend' : '');
+  const festivalSubstitute = year >= 2014 ? 'sunday' : '';
+  const yearEnd = seoulNoon(year+1,0,1).getTime();
+  for (let time = seoulNoon(year,0,1).getTime(); time < yearEnd; time += dayMs) {
+    const date = new Date(time);
+    const lunar = lunarDate(date);
+    if (lunar === '1.1') holiday(date,'설날',festivalSubstitute,[-1,0,1]);
+    if (lunar === '4.8') holiday(date,'부처님 오신 날',year >= 2023 ? 'weekend' : '');
+    if (lunar === '8.15') holiday(date,'추석',festivalSubstitute,[-1,0,1]);
+  }
+  groups.sort((a,b) => a.dates[0] - b.dates[0]);
+  for (const {dates,substitute} of groups) {
+    const overlaps = dates.some(date => {
+      const weekday = date.getUTCDay();
+      return weekday === 0 || (weekday === 6 && substitute === 'weekend') ||
+        (weekday !== 0 && weekday !== 6 && days.get(date.toISOString().slice(0,10)).length > 1);
+    });
+    if (!overlaps) continue;
+    let next = dates.at(-1);
+    do {
+      next = new Date(next.getTime() + dayMs);
+    } while (next.getUTCDay() === 0 || next.getUTCDay() === 6 || days.has(next.toISOString().slice(0,10)));
+    add(next,'대체공휴일');
+  }
+  holidayCache.set(year,days);
+  return days;
+}
 let [year,month] = today;
 let selectedDay;
 const weekdays = '일월화수목금토';
@@ -354,6 +404,7 @@ function render() {
   const start = seoulNoon(year,month,1).getUTCDay();
   const days = seoulNoon(year,month+1,0).getUTCDate();
   const solarTerms = yearTerms(year);
+  const holidays = yearHolidays(year);
   let entries;
   try { entries = scheduleEntries(); }
   catch { entries = new Map(); }
@@ -372,14 +423,15 @@ function render() {
     const lunar = lunarDate(date);
     const lunarLabel = '음력 ' + lunar;
     const term = solarTerms.get(dateKey);
+    const holiday = holidays.get(dateKey)?.join(' · ');
     const titles = schedulesForDate(dateKey,entries).map(({entry}) => scheduleTitle(entry));
     const cell = document.createElement('button');
-    cell.className = 'day';
+    cell.className = holiday ? 'day day-holiday' : 'day';
     cell.dataset.date = dateKey;
-    cell.setAttribute('aria-label',[koreanDate.format(date),lunarLabel,term,titles.length && '일정 ' + titles.length + '개',titles[0]].filter(Boolean).join(', '));
+    cell.setAttribute('aria-label',[koreanDate.format(date),lunarLabel,holiday,term,titles.length && '일정 ' + titles.length + '개',titles[0]].filter(Boolean).join(', '));
     if (dateKey === key(...today)) cell.setAttribute('aria-current','date');
     const weekdayClass = i % 7 === 0 ? ' sun' : i % 7 === 6 ? ' sat' : '';
-    for (const [style,label] of [['number' + weekdayClass,day],['lunar',lunar],['term',term]]) {
+    for (const [style,label] of [['number' + weekdayClass,day],['lunar',lunar],['holiday-label',holiday],['term',term]]) {
       if (!label) continue;
       const span = document.createElement('span');
       span.className = style;
