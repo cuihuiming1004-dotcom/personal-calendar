@@ -12,8 +12,9 @@ main{width:100%;max-width:480px;margin:auto;touch-action:pan-y pinch-zoom;paddin
 h1{margin:0;font-size:28px;text-align:left}
 .calendar-menu{position:fixed;z-index:1;inset:auto 0 0;width:calc(100% - 10px);max-width:470px;margin-inline:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border:1px solid #dce2d9;border-radius:0 0 12px 12px;background:#f6fafd}
 #calendar:has(#agenda[hidden]) .calendar-frame{border-radius:12px 12px 0 0}
+#calendar:has(#agenda[hidden]) .calendar-menu{border-top:0}
 #calendar:has(#agenda:not([hidden])) .calendar-menu{border-radius:0}
-.calendar-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:60px;border:1px solid #cfdee7;border-radius:11px;background:#e3eef5;color:#435f72;font-size:14px;font-weight:700}
+.calendar-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;border:1px solid #cfdee7;border-radius:11px;background:#e3eef5;color:#435f72;font-size:14px;font-weight:700}
 .calendar-menu button:active{background:#d4e6f1}
 .menu-icon{display:block;position:relative;width:18px;height:18px;border:1.5px solid currentColor;border-radius:3px}
 .menu-icon::after{content:'';position:absolute;inset:4px 3px auto;height:1.5px;background:currentColor;box-shadow:0 4px currentColor,0 8px currentColor}
