@@ -48,16 +48,15 @@ h1{margin:0;font-size:28px;text-align:left}
 #diaryEntryDate{grid-column:2;font-size:17px}
 #diaryEntryBack{grid-column:3;border:0;background:transparent;font-size:22px;line-height:1}
 .diary-entry-form h3,.diary-text-label{display:block;color:#4b5750;font-size:18px;font-weight:700;margin:0 0 12px}
-.mood-options{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 10px;margin-bottom:24px;scrollbar-width:thin;scrollbar-color:#d7e4e9 transparent}
-.mood-options::-webkit-scrollbar{height:4px}
-.mood-options::-webkit-scrollbar-button{display:none}
+.mood-options{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 10px;margin-bottom:24px;scrollbar-width:none}
+.mood-options::-webkit-scrollbar{display:none}
 .mood-option{flex:0 0 57px;display:grid;justify-items:center;gap:5px;align-content:start;border:0;background:transparent;padding:0;font-size:12px;scroll-snap-align:start}
 .mood-face{display:grid;place-items:center;width:47px;height:47px;border-radius:50%;border:2px solid transparent;font-size:23px;background:var(--mood-color)}
 .mood-option[aria-pressed=true]{font-weight:750}
 .mood-option[aria-pressed=true] .mood-face{border-color:#496b5a}
 #diaryText{display:block;width:100%;height:190px;padding:12px;border:1px solid #d5ddd8;border-radius:12px;font:inherit;color:inherit;resize:none;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#d7e4e9 transparent}
 #diaryText::-webkit-scrollbar{width:4px}
-.mood-options::-webkit-scrollbar-thumb,#diaryText::-webkit-scrollbar-thumb{background:#d7e4e9;border-radius:4px}
+#diaryText::-webkit-scrollbar-thumb{background:#d7e4e9;border-radius:4px}
 #diaryEntryStatus{color:#a0202e;margin:8px 0 0}
 #diaryEntryStatus:empty{display:none}
 .diary-day[aria-current=date]{font-weight:700;color:#24553a}
