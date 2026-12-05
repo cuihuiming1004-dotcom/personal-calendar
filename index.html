@@ -45,14 +45,17 @@ h1{margin:0;font-size:28px;text-align:left}
 .diary-circle{font-size:22px}
 #diaryEntryDialog{inset:0;margin:auto;width:100%;max-width:480px;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .diary-entry-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;text-align:center;margin-bottom:24px}
-#diaryEntryDate{font-size:17px}
+#diaryEntryDate{grid-column:2;font-size:17px}
+#diaryEntryBack{grid-column:3;border:0;background:transparent;font-size:22px;line-height:1}
 .diary-entry-form h3,.diary-text-label{display:block;font-size:18px;font-weight:700;margin:0 0 12px}
 .mood-options{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 10px;margin-bottom:24px}
 .mood-option{flex:0 0 57px;display:grid;justify-items:center;gap:5px;align-content:start;border:0;background:transparent;padding:0;font-size:12px;scroll-snap-align:start}
 .mood-face{display:grid;place-items:center;width:47px;height:47px;border-radius:50%;border:2px solid transparent;font-size:23px;background:var(--mood-color)}
 .mood-option[aria-pressed=true]{font-weight:750}
 .mood-option[aria-pressed=true] .mood-face{border-color:#496b5a}
-#diaryText{display:block;width:100%;min-height:190px;padding:12px;border:1px solid #d5ddd8;border-radius:12px;font:inherit;color:inherit;resize:vertical}
+#diaryText{display:block;width:100%;height:190px;padding:12px;border:1px solid #d5ddd8;border-radius:12px;font:inherit;color:inherit;resize:none;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#d7e4e9 transparent}
+#diaryText::-webkit-scrollbar{width:4px}
+#diaryText::-webkit-scrollbar-thumb{background:#d7e4e9;border-radius:4px}
 #diaryEntryStatus{color:#a0202e;margin:8px 0 0}
 #diaryEntryStatus:empty{display:none}
 .diary-day[aria-current=date]{font-weight:700;color:#24553a}
@@ -203,9 +206,8 @@ dialog::backdrop{background:#17261b70}
 <dialog id="diaryEntryDialog" aria-labelledby="diaryEntryDate">
   <form class="diary-entry-form" id="diaryEntryForm">
     <header class="diary-entry-header">
-      <button class="control header-action" id="diaryEntryCancel" type="button" aria-label="일기 닫기" autofocus>×</button>
       <h2 id="diaryEntryDate"></h2>
-      <button class="control primary header-action" type="submit" aria-label="일기 저장">✓</button>
+      <button class="control" id="diaryEntryBack" type="button" aria-label="일기를 저장하고 돌아가기" autofocus><span aria-hidden="true">💖</span></button>
     </header>
     <h3 id="moodHeading">오늘의 기분은 어떤가요?</h3>
     <div class="mood-options" id="moodOptions" role="group" aria-labelledby="moodHeading"></div>
@@ -641,6 +643,7 @@ byId('memoSearch').onclick = () => {
 };
 const diaryPage = byId('diaryPage');
 const diaryEntryDialog = byId('diaryEntryDialog');
+const diaryText = byId('diaryText');
 const moods = new Map([
   ['ordinary',['평범','😐','#e5eeec']], ['best',['최고좋음','😆','#faefd9']],
   ['happy',['행복','😍','#f9e6ed']], ['calm',['평온','😌','#eaf4de']],
@@ -686,31 +689,49 @@ function openDiaryEntry(date,day) {
   diaryEntryDay = date;
   const entry = readDiaryEntry(date);
   byId('diaryEntryDate').textContent = koreanDate.format(seoulNoon(diaryYear,diaryMonth,day));
-  byId('diaryText').value = entry.text ?? '';
+  diaryText.value = entry.text ?? '';
   byId('diaryEntryStatus').textContent = '';
   selectMood(entry.mood);
   diaryEntryDialog.showModal();
   diaryEntryDialog.scrollTop = 0;
   moodOptions.scrollLeft = 0;
+  resizeDiaryText();
 }
-byId('diaryEntryCancel').onclick = () => diaryEntryDialog.close();
-byId('diaryEntryForm').onsubmit = event => {
-  event.preventDefault();
-  const text = byId('diaryText').value.trim();
-  if (!text && !selectedMood) {
-    byId('diaryEntryStatus').textContent = '기분을 고르거나 일기를 써 주세요.';
-    return;
-  }
-  try {
-    localStorage.setItem(diaryKey(diaryEntryDay),JSON.stringify({mood:selectedMood,text}));
-  } catch {
-    byId('diaryEntryStatus').textContent = '일기를 저장하지 못했습니다.';
-    return;
+function resizeDiaryText() {
+  if (!diaryEntryDialog.open) return;
+  const scrollTop = diaryText.scrollTop;
+  const fieldTop = diaryText.getBoundingClientRect().top - diaryEntryDialog.getBoundingClientRect().top + diaryEntryDialog.scrollTop;
+  const viewportHeight = Math.min(diaryEntryDialog.clientHeight,window.visualViewport?.height ?? window.innerHeight);
+  const bottomPadding = Number.parseFloat(getComputedStyle(diaryEntryDialog).paddingBottom);
+  const available = Math.max(96,viewportHeight - fieldTop - bottomPadding);
+  diaryText.style.height = '0px';
+  const needed = diaryText.scrollHeight + 2;
+  diaryText.style.height = Math.min(available,Math.max(190,needed)) + 'px';
+  diaryText.scrollTop = scrollTop;
+}
+function finishDiaryEntry() {
+  const text = diaryText.value.trim();
+  if (text || selectedMood) {
+    try {
+      localStorage.setItem(diaryKey(diaryEntryDay),JSON.stringify({mood:selectedMood,text}));
+    } catch {
+      byId('diaryEntryStatus').textContent = '일기를 저장하지 못했습니다.';
+      return;
+    }
   }
   diaryEntryDialog.close();
   renderDiary();
   byId('diaryGrid').querySelector('[data-date="' + diaryEntryDay + '"]')?.focus({preventScroll:true});
-};
+}
+byId('diaryEntryBack').onclick = finishDiaryEntry;
+diaryEntryDialog.addEventListener('cancel',event => {
+  event.preventDefault();
+  finishDiaryEntry();
+});
+byId('diaryEntryForm').onsubmit = event => event.preventDefault();
+diaryText.addEventListener('input',resizeDiaryText);
+window.addEventListener('resize',resizeDiaryText);
+window.visualViewport?.addEventListener('resize',resizeDiaryText);
 let diaryYear;
 let diaryMonth;
 function renderDiary() {
