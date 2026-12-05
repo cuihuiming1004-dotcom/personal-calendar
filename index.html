@@ -40,8 +40,21 @@ h1{margin:0;font-size:28px;text-align:left}
 #ledgerDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
 #diaryPage{display:grid;grid-template-rows:auto auto 1fr;width:100%;max-width:480px;min-height:100dvh;margin:auto;background:#f2f9fe;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 4px;padding-top:10px;align-items:center;grid-auto-rows:minmax(61px,1fr);text-align:center}
-.diary-day{min-width:0;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
+.diary-day{min-width:0;border:0;padding:0;background:transparent;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
 .diary-circle{display:grid;place-items:center;width:min(100%,44px);aspect-ratio:1;border-radius:50%;background:#edf3ee}
+.diary-circle{font-size:22px}
+#diaryEntryDialog{inset:0;margin:auto;width:100%;max-width:480px;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.diary-entry-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;text-align:center;margin-bottom:24px}
+#diaryEntryDate{font-size:17px}
+.diary-entry-form h3,.diary-text-label{display:block;font-size:18px;font-weight:700;margin:0 0 12px}
+.mood-options{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 10px;margin-bottom:24px}
+.mood-option{flex:0 0 57px;display:grid;justify-items:center;gap:5px;align-content:start;border:0;background:transparent;padding:0;font-size:12px;scroll-snap-align:start}
+.mood-face{display:grid;place-items:center;width:47px;height:47px;border-radius:50%;border:2px solid transparent;font-size:23px;background:var(--mood-color)}
+.mood-option[aria-pressed=true]{font-weight:750}
+.mood-option[aria-pressed=true] .mood-face{border-color:#496b5a}
+#diaryText{display:block;width:100%;min-height:190px;padding:12px;border:1px solid #d5ddd8;border-radius:12px;font:inherit;color:inherit;resize:vertical}
+#diaryEntryStatus{color:#a0202e;margin:8px 0 0}
+#diaryEntryStatus:empty{display:none}
 .diary-day[aria-current=date]{font-weight:700;color:#24553a}
 .diary-day[aria-current=date] .diary-circle{border:2px dashed #82b499}
 #memoSearchDialog{inset:0;margin:auto;width:100%;max-width:480px;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#f2f9fe;padding-top:calc(14px + env(safe-area-inset-top))}
@@ -187,6 +200,20 @@ dialog::backdrop{background:#17261b70}
   <div class="week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
   <div class="diary-grid" id="diaryGrid"></div>
 </section>
+<dialog id="diaryEntryDialog" aria-labelledby="diaryEntryDate">
+  <form class="diary-entry-form" id="diaryEntryForm">
+    <header class="diary-entry-header">
+      <button class="control header-action" id="diaryEntryCancel" type="button" aria-label="일기 닫기" autofocus>×</button>
+      <h2 id="diaryEntryDate"></h2>
+      <button class="control primary header-action" type="submit" aria-label="일기 저장">✓</button>
+    </header>
+    <h3 id="moodHeading">오늘의 기분은 어떤가요?</h3>
+    <div class="mood-options" id="moodOptions" role="group" aria-labelledby="moodHeading"></div>
+    <label class="diary-text-label" for="diaryText">하루를 기록해 보세요</label>
+    <textarea id="diaryText" rows="7" placeholder="일기를 작성해 보세요!"></textarea>
+    <p id="diaryEntryStatus" role="status"></p>
+  </form>
+</dialog>
 <dialog id="ledgerDialog" aria-labelledby="ledgerTitle">
   <header class="memo-search-header">
     <h2 id="ledgerTitle">가계부</h2>
@@ -613,6 +640,77 @@ byId('memoSearch').onclick = () => {
   memoSearchDialog.scrollTop = 0;
 };
 const diaryPage = byId('diaryPage');
+const diaryEntryDialog = byId('diaryEntryDialog');
+const moods = new Map([
+  ['ordinary',['평범','😐','#e5eeec']], ['best',['최고좋음','😆','#faefd9']],
+  ['happy',['행복','😍','#f9e6ed']], ['calm',['평온','😌','#eaf4de']],
+  ['down',['우울','😞','#e8ebfa']], ['tired',['피곤','😴','#eee8f7']],
+  ['angry',['화남','😠','#f9e3e0']], ['good',['좋음','🙂','#fcf1db']],
+  ['sad',['슬픔','😢','#e1edf8']], ['busy',['정신없음','😵‍💫','#f3e7f4']],
+  ['sick',['아픔','🤒','#fbe8df']], ['excited',['설렘','🤩','#fce9d8']],
+  ['worried',['걱정','😟','#e7edf7']], ['surprised',['놀람','😮','#e0f1ef']],
+  ['proud',['뿌듯함','😊','#eaf2df']]
+]);
+const diaryKey = date => 'personal-calendar.diary.' + date;
+let diaryEntryDay;
+let selectedMood;
+function readDiaryEntry(date) {
+  try { return JSON.parse(localStorage.getItem(diaryKey(date)) ?? '{}'); }
+  catch { return {}; }
+}
+const moodOptions = byId('moodOptions');
+for (const [id,[name,face,color]] of moods) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mood-option';
+  button.dataset.mood = id;
+  button.setAttribute('aria-pressed','false');
+  const circle = document.createElement('span');
+  circle.className = 'mood-face';
+  circle.style.setProperty('--mood-color',color);
+  circle.setAttribute('aria-hidden','true');
+  circle.textContent = face;
+  const label = document.createElement('span');
+  label.textContent = name;
+  button.append(circle,label);
+  button.addEventListener('click',() => selectMood(selectedMood === id ? '' : id));
+  moodOptions.append(button);
+}
+function selectMood(id) {
+  selectedMood = moods.has(id) ? id : '';
+  for (const button of moodOptions.children) {
+    button.setAttribute('aria-pressed',String(button.dataset.mood === selectedMood));
+  }
+}
+function openDiaryEntry(date,day) {
+  diaryEntryDay = date;
+  const entry = readDiaryEntry(date);
+  byId('diaryEntryDate').textContent = koreanDate.format(seoulNoon(diaryYear,diaryMonth,day));
+  byId('diaryText').value = entry.text ?? '';
+  byId('diaryEntryStatus').textContent = '';
+  selectMood(entry.mood);
+  diaryEntryDialog.showModal();
+  diaryEntryDialog.scrollTop = 0;
+  moodOptions.scrollLeft = 0;
+}
+byId('diaryEntryCancel').onclick = () => diaryEntryDialog.close();
+byId('diaryEntryForm').onsubmit = event => {
+  event.preventDefault();
+  const text = byId('diaryText').value.trim();
+  if (!text && !selectedMood) {
+    byId('diaryEntryStatus').textContent = '기분을 고르거나 일기를 써 주세요.';
+    return;
+  }
+  try {
+    localStorage.setItem(diaryKey(diaryEntryDay),JSON.stringify({mood:selectedMood,text}));
+  } catch {
+    byId('diaryEntryStatus').textContent = '일기를 저장하지 못했습니다.';
+    return;
+  }
+  diaryEntryDialog.close();
+  renderDiary();
+  byId('diaryGrid').querySelector('[data-date="' + diaryEntryDay + '"]')?.focus({preventScroll:true});
+};
 let diaryYear;
 let diaryMonth;
 function renderDiary() {
@@ -629,12 +727,25 @@ function renderDiary() {
     grid.append(blank);
   }
   for (let day = 1; day <= days; day++) {
-    const cell = document.createElement('div');
+    const date = key(diaryYear,diaryMonth,day);
+    const entry = readDiaryEntry(date);
+    const mood = moods.get(entry.mood);
+    const cell = document.createElement('button');
+    cell.type = 'button';
     cell.className = 'diary-day';
+    cell.dataset.date = date;
+    cell.setAttribute('aria-label',[koreanDate.format(seoulNoon(diaryYear,diaryMonth,day)),mood?.[0],entry.text && '일기 있음'].filter(Boolean).join(', '));
+    cell.addEventListener('click',() => openDiaryEntry(date,day));
     const circle = document.createElement('span');
     circle.className = 'diary-circle';
     circle.setAttribute('aria-hidden','true');
-    if (key(diaryYear,diaryMonth,day) === key(...today)) cell.setAttribute('aria-current','date');
+    if (mood) {
+      circle.textContent = mood[1];
+      circle.style.background = mood[2];
+    } else if (entry.text) {
+      circle.textContent = '✎';
+    }
+    if (date === key(...today)) cell.setAttribute('aria-current','date');
     const label = document.createElement('span');
     label.textContent = day;
     cell.append(circle,label);
@@ -658,6 +769,7 @@ function syncDiaryPage() {
     window.scrollTo(0,0);
     byId('diaryClose').focus({preventScroll:true});
   } else {
+    if (diaryEntryDialog.open) diaryEntryDialog.close();
     alignWeek();
     byId('diaryOpen').focus({preventScroll:true});
   }
