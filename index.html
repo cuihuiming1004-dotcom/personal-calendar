@@ -659,6 +659,7 @@ const moods = new Map([
 const diaryKey = date => 'personal-calendar.diary.' + date;
 let diaryEntryDay;
 let selectedMood;
+let originalDiaryEntry;
 function readDiaryEntry(date) {
   try { return JSON.parse(localStorage.getItem(diaryKey(date)) ?? '{}'); }
   catch { return {}; }
@@ -690,6 +691,7 @@ function selectMood(id) {
 function openDiaryEntry(date,day) {
   diaryEntryDay = date;
   const entry = readDiaryEntry(date);
+  originalDiaryEntry = entry;
   byId('diaryEntryDate').textContent = koreanDate.format(seoulNoon(diaryYear,diaryMonth,day));
   diaryText.value = entry.text ?? '';
   byId('diaryEntryStatus').textContent = '';
@@ -713,9 +715,12 @@ function resizeDiaryText() {
 }
 function finishDiaryEntry() {
   const text = diaryText.value.trim();
-  if (text || selectedMood) {
+  const changed = text !== (originalDiaryEntry.text ?? '') || selectedMood !== (originalDiaryEntry.mood ?? '');
+  if (changed) {
     try {
-      localStorage.setItem(diaryKey(diaryEntryDay),JSON.stringify({mood:selectedMood,text}));
+      const key = diaryKey(diaryEntryDay);
+      if (text || selectedMood) localStorage.setItem(key,JSON.stringify({mood:selectedMood,text}));
+      else localStorage.removeItem(key);
     } catch {
       byId('diaryEntryStatus').textContent = '일기를 저장하지 못했습니다.';
       return;
