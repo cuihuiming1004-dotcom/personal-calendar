@@ -21,6 +21,8 @@ h1{margin:0;font-size:28px;text-align:left}
 .diary-icon::after{inset:0 auto 0 50%;width:1.5px;height:auto;box-shadow:none}
 .ledger-icon::after{inset:4px 3px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;background:linear-gradient(90deg,transparent 45%,currentColor 45% 55%,transparent 55%);height:auto;box-shadow:none}
 .record-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin:0 -16px 14px;padding:0 16px 6px;border-bottom:1px solid #dcebf5}
+#diaryPage .record-header{position:relative;border-bottom-color:transparent}
+#diaryPage .record-header::after{content:'';position:absolute;inset:auto 0 -1px;height:1px;background:#dcebf5;box-shadow:0 0 0 100vmax #dcebf5;clip-path:inset(0 -100vmax);pointer-events:none}
 .record-nav{--record-month-size:20px;grid-column:2;display:flex;align-items:center;justify-content:center;gap:4px}
 #memoSearchClose,#diaryClose{grid-column:3;grid-row:1;display:grid;place-items:center;border:0;background:transparent;color:#754b38}
 .record-close-heart{display:block;width:30px;height:26px;transform:scale(.83);background:currentColor;clip-path:path("M 15 25 C 12 24 1 17 1 9 C 1 4 4 1 8.5 1 C 11.5 1 14 2.6 15 5 C 16 2.6 18.5 1 21.5 1 C 26 1 29 4 29 9 C 29 17 18 24 15 25 Z")}
