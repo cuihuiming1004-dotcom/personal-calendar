@@ -22,12 +22,12 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-icon::after{inset:4px 3px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;background:linear-gradient(90deg,transparent 45%,currentColor 45% 55%,transparent 55%);height:auto;box-shadow:none}
 .record-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin:0 -16px 14px;padding:0 16px 6px;border-bottom:1px solid #dcebf5}
 .record-nav{--record-month-size:20px;grid-column:2;display:flex;align-items:center;justify-content:center;gap:4px}
-#memoSearchClose{grid-column:3;grid-row:1;display:grid;place-items:center;border:0;background:transparent;color:#754b38}
+#memoSearchClose,#diaryClose{grid-column:3;grid-row:1;display:grid;place-items:center;border:0;background:transparent;color:#754b38}
 .record-close-heart{display:block;width:30px;height:26px;transform:scale(.83);background:currentColor;clip-path:path("M 15 25 C 12 24 1 17 1 9 C 1 4 4 1 8.5 1 C 11.5 1 14 2.6 15 5 C 16 2.6 18.5 1 21.5 1 C 26 1 29 4 29 9 C 29 17 18 24 15 25 Z")}
 .record-nav .control{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:#435f72}
 .record-nav .control span{display:grid;place-items:center;width:var(--record-month-size);height:var(--record-month-size);border:1px solid currentColor;border-radius:50%;font-size:12px;line-height:1}
 .record-nav .control:disabled{opacity:.4}
-#recordMonthLabel{font-size:var(--record-month-size);white-space:nowrap}
+#recordMonthLabel,#diaryMonthLabel{font-size:var(--record-month-size);white-space:nowrap}
 #memoSearchResults ul{padding:0;margin:0;list-style:none}
 .record-memo{position:relative;padding:10px 8px 10px 20px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .record-entry + .record-entry{margin-top:7px}
@@ -37,9 +37,9 @@ h1{margin:0;font-size:28px;text-align:left}
 .record-memo::before{content:'';position:absolute;inset:7px auto 7px 4px;width:4px;border-radius:4px;background:#76a9c9}
 .record-memo:nth-child(3n + 2)::before{background:#a390c8}
 .record-memo:nth-child(3n)::before{background:#83b29e}
-#diaryDialog,#ledgerDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
-.diary-nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:14px}
-.diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px 4px;text-align:center}
+#ledgerDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
+#diaryPage{display:grid;grid-template-rows:auto auto 1fr;width:100%;max-width:480px;min-height:100dvh;margin:auto;background:#f2f9fe;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 4px;padding-top:10px;align-items:center;grid-auto-rows:minmax(61px,1fr);text-align:center}
 .diary-day{min-width:0;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
 .diary-circle{display:grid;place-items:center;width:min(100%,44px);aspect-ratio:1;border-radius:50%;background:#edf3ee}
 .diary-day[aria-current=date]{font-weight:700;color:#24553a}
@@ -175,19 +175,18 @@ dialog::backdrop{background:#17261b70}
   </header>
   <div id="memoSearchResults"></div>
 </dialog>
-<dialog id="diaryDialog" aria-labelledby="diaryTitle">
-  <header class="memo-search-header">
-    <h2 id="diaryTitle">일기장</h2>
-    <button class="control header-action" id="diaryClose" type="button" aria-label="일기장 닫기" autofocus>×</button>
+<section id="diaryPage" role="main" aria-label="일기장" hidden>
+  <header class="record-header">
+    <nav class="record-nav" aria-label="일기장 월 이동">
+      <button class="control" id="diaryPrev" type="button" aria-label="이전 달"><span aria-hidden="true">〈</span></button>
+      <strong id="diaryMonthLabel" aria-live="polite"></strong>
+      <button class="control" id="diaryNext" type="button" aria-label="다음 달"><span aria-hidden="true">〉</span></button>
+    </nav>
+    <button class="control" id="diaryClose" type="button" aria-label="일기장 닫기"><span class="record-close-heart" aria-hidden="true"></span></button>
   </header>
-  <nav class="diary-nav" aria-label="일기장 달력 이동">
-    <button class="control" id="diaryPrev" type="button" aria-label="이전 달">〈</button>
-    <strong id="diaryMonthLabel" aria-live="polite"></strong>
-    <button class="control" id="diaryNext" type="button" aria-label="다음 달">〉</button>
-  </nav>
   <div class="week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
   <div class="diary-grid" id="diaryGrid"></div>
-</dialog>
+</section>
 <dialog id="ledgerDialog" aria-labelledby="ledgerTitle">
   <header class="memo-search-header">
     <h2 id="ledgerTitle">가계부</h2>
@@ -381,6 +380,7 @@ function fitSchedulePreviews(grid) {
   }
 }
 function alignWeek() {
+  if (byId('calendar').hidden) return;
   const grid = byId('grid');
   const cells = Array.from(grid.children);
   const weeks = cells.length / 7;
@@ -612,11 +612,11 @@ byId('memoSearch').onclick = () => {
   memoSearchDialog.showModal();
   memoSearchDialog.scrollTop = 0;
 };
-const diaryDialog = byId('diaryDialog');
+const diaryPage = byId('diaryPage');
 let diaryYear;
 let diaryMonth;
 function renderDiary() {
-  byId('diaryMonthLabel').textContent = diaryYear + '.' + String(diaryMonth + 1).padStart(2,'0');
+  byId('diaryMonthLabel').textContent = diaryYear + '년 ' + (diaryMonth + 1) + '월';
   byId('diaryPrev').disabled = diaryYear === firstYear && diaryMonth === 0;
   byId('diaryNext').disabled = diaryYear === lastYear && diaryMonth === 11;
   const grid = byId('diaryGrid');
@@ -647,20 +647,42 @@ function moveDiary(delta) {
   diaryMonth = date.getUTCMonth();
   renderDiary();
 }
+function syncDiaryPage() {
+  const open = window.location.hash === '#diary';
+  if (open === !diaryPage.hidden) return;
+  diaryPage.hidden = !open;
+  byId('calendar').hidden = open;
+  if (open) {
+    [diaryYear,diaryMonth] = [year,month];
+    renderDiary();
+    window.scrollTo(0,0);
+    byId('diaryClose').focus({preventScroll:true});
+  } else {
+    alignWeek();
+    byId('diaryOpen').focus({preventScroll:true});
+  }
+}
 byId('diaryOpen').onclick = () => {
-  [diaryYear,diaryMonth] = [year,month];
-  renderDiary();
-  diaryDialog.showModal();
+  window.history.pushState({diary:true},'', '#diary');
+  syncDiaryPage();
 };
+window.addEventListener('hashchange',syncDiaryPage);
 byId('diaryPrev').onclick = () => moveDiary(-1);
 byId('diaryNext').onclick = () => moveDiary(1);
-byId('diaryClose').onclick = () => diaryDialog.close();
+byId('diaryClose').onclick = () => {
+  if (window.history.state?.diary) {
+    window.history.back();
+  } else {
+    window.history.replaceState(null,'',window.location.pathname + window.location.search);
+    syncDiaryPage();
+  }
+};
 const ledgerDialog = byId('ledgerDialog');
 byId('ledgerOpen').onclick = () => ledgerDialog.showModal();
 byId('ledgerClose').onclick = () => ledgerDialog.close();
 byId('memoSearchClose').onclick = () => memoSearchDialog.close();
 document.addEventListener('click', event => {
-  if (!selectedDay || scheduleDialog.open || memoSearchDialog.open || diaryDialog.open || ledgerDialog.open ||
+  if (!selectedDay || scheduleDialog.open || memoSearchDialog.open || !diaryPage.hidden || ledgerDialog.open ||
       event.target.closest('.calendar-frame, .agenda-item, #agendaDate, button, dialog')) return;
   clearSelection();
 });
@@ -702,6 +724,7 @@ calendar.addEventListener('click', event => {
   event.stopPropagation();
 }, true);
 render();
+syncDiaryPage();
 </script>
 </body>
 </html>
