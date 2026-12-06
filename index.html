@@ -39,11 +39,19 @@ h1{margin:0;font-size:28px;text-align:left}
 .record-memo::before{content:'';position:absolute;inset:7px auto 7px 4px;width:4px;border-radius:4px;background:#76a9c9}
 .record-memo:nth-child(3n + 2)::before{background:#a390c8}
 .record-memo:nth-child(3n)::before{background:#83b29e}
-#ledgerDialog{inset:0;margin:auto;width:100%;max-width:480px;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#f2f9fe;padding-top:calc(20px + env(safe-area-inset-top))}
+#ledgerDialog{inset:0;margin:auto;width:100%;max-width:480px;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#f2f9fe;padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .ledger-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin-bottom:16px}
 .ledger-header .record-nav{min-width:0}
 #ledgerTitle{font-size:clamp(14px,4vw,20px);white-space:nowrap}
-#ledgerClose{grid-column:3;border:0;background:transparent}
+.ledger-menu{position:fixed;inset:auto 0 0;max-width:480px;margin-inline:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dcebf5;background:#f2f9fe}
+.ledger-menu button{background:#e3eef5;color:#435f72;font-weight:700}
+#ledgerEntryForm{display:grid;gap:6px;margin-top:12px}
+#ledgerName{width:100%;font:inherit;color:inherit;padding:10px 12px}
+#ledgerPhotoPreview,.ledger-receipt{display:block;width:42px;height:42px;object-fit:cover;border-radius:6px}
+.ledger-receipt{margin:4px auto 0}
+#ledgerStatus{color:#a0202e;font-size:13px}
+#ledgerStatus:empty{display:none}
+.ledger-summary td:first-child{overflow-wrap:anywhere}
 .ledger-budget{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 20px;padding:14px;border:1px solid #dcebf5;border-radius:12px;background:#fff}
 .ledger-budget strong{font-size:20px;font-variant-numeric:tabular-nums}
 .ledger-summary h3{margin:0 0 8px;font-size:16px}
@@ -237,16 +245,26 @@ dialog::backdrop{background:#17261b70}
       <h2 id="ledgerTitle" aria-live="polite"></h2>
       <button class="control" id="ledgerNext" type="button" aria-label="다음 달"><span aria-hidden="true">〉</span></button>
     </nav>
-    <button class="control header-action" id="ledgerClose" type="button" aria-label="가계부 닫기" autofocus>×</button>
   </header>
   <p class="ledger-budget"><span>전체 예산금액</span><strong>0원</strong></p>
   <section class="ledger-summary" aria-labelledby="ledgerSummaryTitle">
     <h3 id="ledgerSummaryTitle">항목별 살림 현황</h3>
     <table aria-labelledby="ledgerSummaryTitle">
       <thead><tr><th scope="col">항목</th><th scope="col">예산</th><th scope="col">사용회수</th><th scope="col">남은돈</th></tr></thead>
-      <tbody><tr><td colspan="4">등록된 항목이 없습니다.</td></tr></tbody>
+      <tbody id="ledgerRows"></tbody>
     </table>
   </section>
+  <form id="ledgerEntryForm" hidden>
+    <input class="control" id="ledgerName" aria-label="항목 이름" placeholder="항목 이름을 입력하고 Enter" enterkeyhint="done" required>
+    <img id="ledgerPhotoPreview" alt="추가할 사진" hidden>
+  </form>
+  <p id="ledgerStatus" role="status"></p>
+  <input id="ledgerCameraInput" type="file" accept="image/*" capture="environment" hidden>
+  <nav class="ledger-menu" aria-label="가계부 메뉴">
+    <button class="control" id="ledgerCamera" type="button">카메라</button>
+    <button class="control" id="ledgerRecord" type="button">기록</button>
+    <button class="control" id="ledgerClose" type="button" autofocus>뒤로가기</button>
+  </nav>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
@@ -844,25 +862,129 @@ byId('diaryClose').onclick = () => {
 const ledgerDialog = byId('ledgerDialog');
 let ledgerYear;
 let ledgerMonth;
+let ledgerPhoto = '';
+let ledgerPhotoPending = false;
+let ledgerPhotoRequest = 0;
+const ledgerForm = byId('ledgerEntryForm');
+const ledgerName = byId('ledgerName');
+const ledgerStatus = byId('ledgerStatus');
+const ledgerCameraInput = byId('ledgerCameraInput');
+const ledgerPhotoPreview = byId('ledgerPhotoPreview');
+const ledgerKey = () => 'personal-calendar.ledger.' + key(ledgerYear,ledgerMonth,1).slice(0,7);
+function ledgerItems() {
+  return JSON.parse(localStorage.getItem(ledgerKey()) ?? '[]');
+}
+function renderLedgerRows() {
+  const rows = byId('ledgerRows');
+  rows.replaceChildren();
+  let items;
+  let emptyMessage = '등록된 항목이 없습니다.';
+  try { items = ledgerItems(); }
+  catch { items = []; emptyMessage = '저장한 항목을 읽을 수 없습니다.'; }
+  if (!items.length) {
+    const row = rows.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 4;
+    cell.textContent = emptyMessage;
+  }
+  for (const {name,photo} of items) {
+    const row = rows.insertRow();
+    const label = row.insertCell();
+    label.textContent = name;
+    if (photo) {
+      const receipt = document.createElement('img');
+      receipt.className = 'ledger-receipt';
+      receipt.src = photo;
+      receipt.alt = '항목 사진';
+      label.append(receipt);
+    }
+    for (const value of ['0원','0회','0원']) row.insertCell().textContent = value;
+  }
+}
+function resetLedgerEntry() {
+  ledgerPhotoRequest++;
+  ledgerPhotoPending = false;
+  ledgerPhoto = '';
+  ledgerForm.reset();
+  ledgerPhotoPreview.hidden = true;
+  ledgerPhotoPreview.removeAttribute('src');
+  ledgerStatus.textContent = '';
+}
 function renderLedger() {
   byId('ledgerTitle').textContent = ledgerYear + '.' + String(ledgerMonth + 1).padStart(2,'0') + '월 가계부';
   byId('ledgerPrev').disabled = ledgerYear === firstYear && ledgerMonth === 0;
   byId('ledgerNext').disabled = ledgerYear === lastYear && ledgerMonth === 11;
+  renderLedgerRows();
 }
 function moveLedger(delta) {
   const date = seoulNoon(ledgerYear,ledgerMonth + delta,1);
   ledgerYear = date.getUTCFullYear();
   ledgerMonth = date.getUTCMonth();
+  resetLedgerEntry();
   renderLedger();
 }
 byId('ledgerOpen').onclick = () => {
   [ledgerYear,ledgerMonth] = [year,month];
+  resetLedgerEntry();
+  ledgerForm.hidden = true;
   renderLedger();
   ledgerDialog.showModal();
 };
 byId('ledgerPrev').onclick = () => moveLedger(-1);
 byId('ledgerNext').onclick = () => moveLedger(1);
 byId('ledgerClose').onclick = () => ledgerDialog.close();
+byId('ledgerRecord').onclick = () => {
+  ledgerForm.hidden = false;
+  ledgerName.focus();
+};
+byId('ledgerCamera').onclick = () => ledgerCameraInput.click();
+ledgerCameraInput.onchange = async () => {
+  const file = ledgerCameraInput.files[0];
+  if (!file) return;
+  const request = ++ledgerPhotoRequest;
+  ledgerPhotoPending = true;
+  const url = URL.createObjectURL(file);
+  try {
+    const photo = new Image();
+    photo.src = url;
+    await photo.decode();
+    if (request !== ledgerPhotoRequest || !ledgerDialog.open) return;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1,720 / Math.max(photo.naturalWidth,photo.naturalHeight));
+    canvas.width = Math.max(1,Math.round(photo.naturalWidth * scale));
+    canvas.height = Math.max(1,Math.round(photo.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height);
+    ledgerPhoto = canvas.toDataURL('image/jpeg',.72);
+    ledgerPhotoPreview.src = ledgerPhoto;
+    ledgerPhotoPreview.hidden = false;
+    ledgerForm.hidden = false;
+    ledgerStatus.textContent = '';
+  } catch {
+    if (request === ledgerPhotoRequest) ledgerStatus.textContent = '사진을 열 수 없습니다.';
+  } finally {
+    URL.revokeObjectURL(url);
+    if (request === ledgerPhotoRequest) {
+      ledgerPhotoPending = false;
+      ledgerCameraInput.value = '';
+    }
+  }
+};
+ledgerForm.onsubmit = event => {
+  event.preventDefault();
+  const name = ledgerName.value.trim();
+  if (!name || ledgerPhotoPending) return;
+  try {
+    const items = ledgerItems();
+    items.push(ledgerPhoto ? {name,photo:ledgerPhoto} : {name});
+    localStorage.setItem(ledgerKey(),JSON.stringify(items));
+  } catch {
+    ledgerStatus.textContent = '항목을 저장하지 못했습니다.';
+    return;
+  }
+  resetLedgerEntry();
+  renderLedgerRows();
+  ledgerName.focus();
+};
 byId('memoSearchClose').onclick = () => memoSearchDialog.close();
 document.addEventListener('click', event => {
   if (!selectedDay || scheduleDialog.open || memoSearchDialog.open || !diaryPage.hidden || ledgerDialog.open ||
