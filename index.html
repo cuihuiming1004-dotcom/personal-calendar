@@ -906,9 +906,23 @@ function showLedgerCameraOptions(show) {
   ledgerCameraButton.setAttribute('aria-expanded',String(show));
 }
 const ledgerPhotoPreview = byId('ledgerPhotoPreview');
-const ledgerKey = () => 'personal-calendar.ledger.' + key(ledgerYear,ledgerMonth,1).slice(0,7);
+const ledgerPrefix = 'personal-calendar.ledger.';
+const ledgerKey = () => ledgerPrefix + key(ledgerYear,ledgerMonth,1).slice(0,7);
 function ledgerItems() {
-  return JSON.parse(localStorage.getItem(ledgerKey()) ?? '[]');
+  const currentKey = ledgerKey();
+  const saved = localStorage.getItem(currentKey);
+  if (saved !== null) return JSON.parse(saved);
+  let previousKey = '';
+  for (let i = 0; i < localStorage.length; i++) {
+    const candidate = localStorage.key(i);
+    if (candidate?.startsWith(ledgerPrefix) && candidate < currentKey && candidate > previousKey) {
+      previousKey = candidate;
+    }
+  }
+  if (!previousKey) return [];
+  return JSON.parse(localStorage.getItem(previousKey)).map(({name,budget}) => (
+    Number.isSafeInteger(budget) ? {name,budget} : {name}
+  ));
 }
 const ledgerNumber = new Intl.NumberFormat('ko-KR');
 const formatLedgerWon = value => ledgerNumber.format(value) + '원';
@@ -956,19 +970,30 @@ function renderLedgerRows() {
     input.setAttribute('aria-label',(index + 1) + '번째 항목 이름');
     input.addEventListener('change',() => {
       const updated = input.value.trim();
-      if (!updated || updated === savedName) {
+      if (updated === savedName) {
         input.value = savedName;
         return;
       }
       try {
         const current = ledgerItems();
         if (current[index]?.name !== savedName) throw new Error('Item changed');
+        if (!updated) {
+          if (!window.confirm('이 항목과 이번 달의 금액 기록을 삭제할까요?')) {
+            input.value = savedName;
+            return;
+          }
+          current.splice(index,1);
+          localStorage.setItem(ledgerKey(),JSON.stringify(current));
+          ledgerStatus.textContent = '';
+          renderLedgerRows();
+          return;
+        }
         current[index].name = updated;
         localStorage.setItem(ledgerKey(),JSON.stringify(current));
         savedName = updated;
         ledgerStatus.textContent = '';
       } catch {
-        ledgerStatus.textContent = '항목 이름을 수정하지 못했습니다.';
+        ledgerStatus.textContent = updated ? '항목 이름을 수정하지 못했습니다.' : '항목을 삭제하지 못했습니다.';
       }
       input.value = savedName;
     });
