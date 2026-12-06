@@ -60,9 +60,6 @@ h1{margin:0;font-size:28px;text-align:left}
 #ledgerStatus{color:#a0202e;font-size:13px}
 #ledgerStatus:empty{display:none}
 .ledger-summary td:first-child{overflow-wrap:anywhere}
-.ledger-budget{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px;padding:8px 14px;border:1px solid #dcebf5;border-radius:12px;background:#fff}
-.ledger-budget span{color:#687d8b}
-.ledger-budget strong{min-width:0;overflow-wrap:anywhere;text-align:right;font-size:20px;font-variant-numeric:tabular-nums}
 .ledger-summary h3{margin:0 0 8px;font-size:16px}
 .ledger-summary table{width:100%;table-layout:fixed;border-spacing:0;border:1px solid #dcebf5;border-radius:10px;overflow:hidden;background:#fff;font-size:13px}
 .ledger-summary th,.ledger-summary td{padding:10px 3px;text-align:center}
@@ -258,21 +255,23 @@ dialog::backdrop{background:#17261b70}
       <button class="control" id="ledgerNext" type="button" aria-label="다음 달"><span aria-hidden="true">〉</span></button>
     </nav>
   </header>
-  <p class="ledger-budget"><span>예산금액</span><strong id="ledgerBudgetTotal" aria-live="polite" hidden></strong></p>
   <section class="ledger-summary" aria-labelledby="ledgerSummaryTitle">
     <h3 id="ledgerSummaryTitle">항목별 살림 현황</h3>
     <table aria-labelledby="ledgerSummaryTitle">
       <colgroup><col style="width:20%"><col style="width:19%"><col style="width:23%"><col style="width:12%"><col style="width:26%"></colgroup>
       <thead><tr><th scope="col">항목</th><th scope="col">예산</th><th scope="col">실사용</th><th scope="col">회수</th><th scope="col">남은돈</th></tr></thead>
       <tbody id="ledgerRows"></tbody>
-      <tfoot><tr>
+      <tbody class="ledger-entry-row"><tr>
         <td>
-          <span class="ledger-total-label">합계</span>
           <form id="ledgerEntryForm">
             <input class="ledger-item-name" id="ledgerName" aria-label="새 항목 이름" placeholder="항목 입력" size="1" enterkeyhint="enter" required>
             <img id="ledgerPhotoPreview" alt="추가할 사진" hidden>
           </form>
         </td>
+        <td></td><td></td><td></td><td></td>
+      </tr></tbody>
+      <tfoot><tr>
+        <td class="ledger-total-label">합계</td>
         <td class="ledger-total-value" id="ledgerBudgetSum"></td>
         <td class="ledger-total-value" id="ledgerSpentSum"></td>
         <td></td>
@@ -940,17 +939,12 @@ function formatLedgerBudget(value) {
 function renderLedgerTotals(items) {
   let budget = 0n;
   let spent = 0n;
-  let hasBudget = false;
   for (const item of items) {
     if (Number.isSafeInteger(item.budget)) {
-      hasBudget = true;
       budget += BigInt(item.budget);
     }
     if (Number.isSafeInteger(item.spent)) spent += BigInt(item.spent);
   }
-  const total = byId('ledgerBudgetTotal');
-  total.hidden = !hasBudget;
-  total.textContent = hasBudget ? formatLedgerBudget(budget) : '';
   byId('ledgerBudgetSum').textContent = formatLedgerBudget(budget);
   byId('ledgerSpentSum').textContent = formatLedgerWon(spent);
   byId('ledgerRemainingSum').textContent = formatLedgerWon(budget - spent);
