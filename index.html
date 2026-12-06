@@ -54,7 +54,8 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-report li{padding:8px 10px;border-bottom:1px solid #dcebf5;font-size:13px;overflow-wrap:anywhere}
 .receipt-entry{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .receipt-entry :is(input,select){min-width:0;flex:1 1 85px;font:inherit}
-.receipt-entry button{font:inherit}
+.receipt-entry button,.receipt-delete{font:inherit}
+.receipt-delete{margin-top:6px;color:#8b343d}
 .ledger-report img{display:block;max-width:100%;max-height:55dvh;margin-top:6px;border-radius:8px}
 .ledger-report time{display:block;color:#536157;margin-top:4px}
 .ledger-report .report-month{margin:0 0 10px;color:#536157;font-size:13px}
@@ -1151,10 +1152,10 @@ function openLedgerReport(dialog,body,render) {
   } catch {
     appendLedgerReportText(body,'p','저장한 기록을 읽을 수 없습니다.');
   }
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 function renderLedgerRecords(body,items,records) {
-  if (!records.length) appendLedgerReportText(body,'p','이번 달에 남긴 기록이 없습니다.');
+  if (!records.some(record => record.source)) appendLedgerReportText(body,'p','이번 달에 남긴 기록이 없습니다.');
   for (const [source,label] of ledgerSources) {
     const matches = records.filter(record => record.source === source);
     if (!matches.length) continue;
@@ -1173,7 +1174,21 @@ function renderLedgerRecords(body,items,records) {
         photo.alt = '영수증 사진';
         details.append(photo);
         item.append(details);
-        if (!record.applied) renderReceiptEntry(item,items,records.indexOf(record),record);
+        const index = records.indexOf(record);
+        if (!record.applied) renderReceiptEntry(item,items,index,record);
+        const remove = appendLedgerReportText(item,'button','삭제');
+        remove.type = 'button';
+        remove.className = 'control receipt-delete';
+        remove.setAttribute('aria-label','이 영수증 삭제');
+        remove.addEventListener('click',() => {
+          if (!window.confirm('이 영수증을 삭제할까요? 이미 합산한 실사용 금액은 유지됩니다.')) return;
+          try {
+            deleteLedgerReceipt(ledgerKey(),index,record.photo);
+            refreshLedgerRecords();
+          } catch {
+            appendLedgerReportText(item,'p','영수증을 삭제하지 못했습니다. 기록장을 다시 열어 주세요.').setAttribute('role','status');
+          }
+        });
       } else {
         appendLedgerReportText(item,'strong',record.name + ' · ' + (record.amount === null ? '실사용 입력 지움' : formatLedgerWon(record.amount)));
       }
@@ -1210,7 +1225,10 @@ function renderLedgerStats(body,items,records) {
 }
 byId('ledgerStats').onclick = () => openLedgerReport(ledgerStatsDialog,byId('ledgerStatsBody'),renderLedgerStats);
 byId('ledgerStatsClose').onclick = () => ledgerStatsDialog.close();
-byId('ledgerRecord').onclick = () => openLedgerReport(ledgerRecordsDialog,byId('ledgerRecordsBody'),renderLedgerRecords);
+function refreshLedgerRecords() {
+  openLedgerReport(ledgerRecordsDialog,byId('ledgerRecordsBody'),renderLedgerRecords);
+}
+byId('ledgerRecord').onclick = refreshLedgerRecords;
 byId('ledgerRecordsClose').onclick = () => ledgerRecordsDialog.close();
 ledgerCameraButton.onclick = () => showLedgerCameraOptions(ledgerCameraOptions.hidden);
 byId('ledgerTakePhoto').onclick = () => {
@@ -1259,13 +1277,19 @@ function renderReceiptEntry(parent,items,index,record) {
       const itemIndex = Number(category.value);
       applyLedgerReceipt(ledgerKey(),index,itemIndex,items[itemIndex].name,value);
       renderLedgerRows();
-      parent.replaceChildren();
-      appendLedgerReportText(parent,'strong',items[itemIndex].name + ' · ' + formatLedgerWon(value) + ' 반영됨');
+      refreshLedgerRecords();
     } catch {
       status.textContent = '영수증을 합산하지 못했습니다. 기록장을 다시 열어 주세요.';
     }
   });
   parent.insertBefore(form,status);
+}
+function deleteLedgerReceipt(monthKey,index,photo) {
+  const month = readLedgerMonth(monthKey);
+  if (!photo || month?.records[index]?.photo !== photo) throw new Error('Receipt changed');
+  // Keep other receipt indexes stable while image recognition runs.
+  month.records[index] = {};
+  localStorage.setItem(monthKey,JSON.stringify(month));
 }
 function applyLedgerReceipt(monthKey,index,itemIndex,name,amount) {
   const month = readLedgerMonth(monthKey);
