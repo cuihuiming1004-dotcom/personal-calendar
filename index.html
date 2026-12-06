@@ -52,7 +52,8 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-item-name{width:100%;min-width:0;min-height:26px;font:inherit;color:inherit;padding:2px 0;border:0;background:transparent;text-align:center;caret-color:#24553a}
 .ledger-item-name:focus{outline:0}
 .ledger-item-name:focus::placeholder{color:transparent}
-.ledger-summary tfoot td{border-top:1px solid #e6eff5}
+.ledger-summary tfoot td{border-top:1px solid #e6eff5;overflow-wrap:anywhere}
+.ledger-total-label,.ledger-total-value{font-weight:700;color:#435f72}
 #ledgerPhotoPreview{margin:4px auto 0}
 #ledgerPhotoPreview,.ledger-receipt{display:block;width:42px;height:42px;object-fit:cover;border-radius:6px}
 .ledger-receipt{margin:4px auto 0}
@@ -266,12 +267,16 @@ dialog::backdrop{background:#17261b70}
       <tbody id="ledgerRows"></tbody>
       <tfoot><tr>
         <td>
+          <span class="ledger-total-label">합계</span>
           <form id="ledgerEntryForm">
             <input class="ledger-item-name" id="ledgerName" aria-label="새 항목 이름" placeholder="항목 입력" size="1" enterkeyhint="done" required>
             <img id="ledgerPhotoPreview" alt="추가할 사진" hidden>
           </form>
         </td>
-        <td></td><td></td><td></td><td></td>
+        <td class="ledger-total-value" id="ledgerBudgetSum"></td>
+        <td class="ledger-total-value" id="ledgerSpentSum"></td>
+        <td></td>
+        <td class="ledger-total-value" id="ledgerRemainingSum"></td>
       </tr></tfoot>
     </table>
   </section>
@@ -932,11 +937,30 @@ function formatLedgerBudget(value) {
   const fraction = String(amount % 10000n).padStart(4,'0').replace(/0+$/,'');
   return ledgerNumber.format(amount / 10000n) + (fraction ? '.' + fraction : '') + '만원';
 }
-function renderLedgerBudget(items) {
-  const amounts = items.map(item => item.budget).filter(Number.isSafeInteger);
+function renderLedgerTotals(items) {
+  let budget = 0n;
+  let spent = 0n;
+  let hasBudget = false;
+  for (const item of items) {
+    if (Number.isSafeInteger(item.budget)) {
+      hasBudget = true;
+      budget += BigInt(item.budget);
+    }
+    if (Number.isSafeInteger(item.spent)) spent += BigInt(item.spent);
+  }
   const total = byId('ledgerBudgetTotal');
-  total.hidden = amounts.length === 0;
-  total.textContent = amounts.length ? formatLedgerBudget(amounts.reduce((sum,amount) => sum + BigInt(amount),0n)) : '';
+  total.hidden = !hasBudget;
+  total.textContent = hasBudget ? formatLedgerBudget(budget) : '';
+  byId('ledgerBudgetSum').textContent = formatLedgerBudget(budget);
+  byId('ledgerSpentSum').textContent = formatLedgerWon(spent);
+  byId('ledgerRemainingSum').textContent = formatLedgerWon(budget - spent);
+}
+function parseLedgerAmount(value) {
+  const text = value.trim().replace(/원$/,'');
+  if (!text) return null;
+  const cleaned = /^[0-9]{1,3}(?:[.,][0-9]{3})+$/.test(text) ? text.replace(/[.,]/g,'') : text;
+  const amount = /^[0-9]+$/.test(cleaned) ? Number(cleaned) : NaN;
+  return Number.isSafeInteger(amount) ? amount : NaN;
 }
 function blurLedgerInputOnEnter(event) {
   if (event.key === 'Enter' && !event.isComposing) {
@@ -950,13 +974,13 @@ function renderLedgerRows() {
   let items;
   try { items = ledgerItems(); }
   catch {
-    renderLedgerBudget([]);
+    renderLedgerTotals([]);
     const cell = rows.insertRow().insertCell();
     cell.colSpan = 5;
     cell.textContent = '저장한 항목을 읽을 수 없습니다.';
     return;
   }
-  renderLedgerBudget(items);
+  renderLedgerTotals(items);
   for (const [index,entry] of items.entries()) {
     const {photo} = entry;
     let savedName = entry.name;
@@ -1027,11 +1051,14 @@ function renderLedgerRows() {
       const showAmount = () => { amount.value = entry[field] == null ? '' : format(entry[field]); };
       showAmount();
       amount.addEventListener('focus',() => { amount.value = entry[field] ?? ''; });
+      amount.addEventListener('input',() => {
+        const draft = parseLedgerAmount(amount.value);
+        if (Number.isNaN(draft)) return;
+        renderLedgerTotals(items.map((item,i) => i === index ? {...item,[field]:draft} : item));
+      });
       amount.addEventListener('change',() => {
-        const text = amount.value.trim().replace(/원$/,'');
-        const cleaned = /^[0-9]{1,3}(?:[.,][0-9]{3})+$/.test(text) ? text.replace(/[.,]/g,'') : text;
-        const updated = /^[0-9]+$/.test(cleaned) ? Number(cleaned) : null;
-        if (text && !Number.isSafeInteger(updated)) {
+        const updated = parseLedgerAmount(amount.value);
+        if (Number.isNaN(updated)) {
           ledgerStatus.textContent = title + ' 금액은 0 이상의 정수로 입력해 주세요.';
           return;
         }
@@ -1044,13 +1071,16 @@ function renderLedgerRows() {
           localStorage.setItem(ledgerKey(),JSON.stringify(current));
           Object.assign(entry,{budget:current[index].budget,spent:current[index].spent});
           showRemaining();
-          renderLedgerBudget(current);
+          renderLedgerTotals(current);
           ledgerStatus.textContent = '';
         } catch {
           ledgerStatus.textContent = title + ' 금액을 저장하지 못했습니다.';
         }
       });
-      amount.addEventListener('blur',showAmount);
+      amount.addEventListener('blur',() => {
+        showAmount();
+        renderLedgerTotals(items);
+      });
       amount.addEventListener('keydown',blurLedgerInputOnEnter);
       amountCells[column].append(amount);
     }
