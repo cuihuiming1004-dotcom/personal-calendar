@@ -45,8 +45,15 @@ h1{margin:0;font-size:28px;text-align:left}
 #ledgerTitle{font-size:clamp(16px,5vw,23px);white-space:nowrap}
 .ledger-menu{position:fixed;inset:auto 0 0;max-width:480px;margin-inline:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid #dcebf5;background:#f2f9fe}
 .ledger-menu button{background:#e3eef5;color:#435f72;font-size:14px;font-weight:700;white-space:nowrap}
-#ledgerStatsDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;border-radius:16px;background:#f2f9fe}
-#ledgerStatsDialog .memo-search-header{margin-bottom:0}
+#ledgerStatsDialog,#ledgerRecordsDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;border-radius:16px;background:#f2f9fe}
+.ledger-report h3{margin:12px 0 6px;font-size:15px}
+.ledger-report dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:0;padding:12px;background:#fff;border-radius:10px;font-size:14px}
+.ledger-report dd{margin:0;text-align:right;font-weight:700}
+.ledger-report ul{list-style:none;padding:0;margin:0 0 12px}
+.ledger-report li{padding:8px 10px;border-bottom:1px solid #dcebf5;font-size:13px;overflow-wrap:anywhere}
+.ledger-report img{display:block;max-width:100%;max-height:55dvh;margin-top:6px;border-radius:8px}
+.ledger-report time{display:block;color:#536157;margin-top:4px}
+.ledger-report .report-month{margin:0 0 10px;color:#536157;font-size:13px}
 .ledger-camera-options{position:fixed;z-index:2;inset:auto 0 calc(74px + env(safe-area-inset-bottom));max-width:448px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border:1px solid #dcebf5;border-radius:12px;background:#f2f9fe}
 #ledgerEntryForm{margin:0}
 .ledger-item-name{width:100%;min-width:0;min-height:26px;font:inherit;color:inherit;padding:2px 0;border:0;background:transparent;text-align:center;caret-color:#24553a}
@@ -54,8 +61,7 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-item-name:focus::placeholder{color:transparent}
 .ledger-summary tfoot td{border-top:1px solid #e6eff5;overflow-wrap:anywhere}
 .ledger-total-label,.ledger-total-value{font-weight:700;color:#435f72}
-#ledgerPhotoPreview{margin:4px auto 0}
-#ledgerPhotoPreview,.ledger-receipt{display:block;width:42px;height:42px;object-fit:cover;border-radius:6px}
+.ledger-receipt{display:block;width:42px;height:42px;object-fit:cover;border-radius:6px}
 .ledger-receipt{margin:4px auto 0}
 #ledgerStatus{color:#a0202e;font-size:13px}
 #ledgerStatus:empty{display:none}
@@ -265,7 +271,6 @@ dialog::backdrop{background:#17261b70}
         <td>
           <form id="ledgerEntryForm">
             <input class="ledger-item-name" id="ledgerName" aria-label="새 항목 이름" placeholder="항목 입력" size="1" enterkeyhint="enter" required>
-            <img id="ledgerPhotoPreview" alt="추가할 사진" hidden>
           </form>
         </td>
         <td></td><td></td><td></td><td></td>
@@ -298,6 +303,14 @@ dialog::backdrop{background:#17261b70}
     <h2 id="ledgerStatsTitle">통계</h2>
     <button class="control header-action" id="ledgerStatsClose" type="button" aria-label="통계 닫기" autofocus>×</button>
   </header>
+  <div class="ledger-report" id="ledgerStatsBody"></div>
+</dialog>
+<dialog id="ledgerRecordsDialog" aria-labelledby="ledgerRecordsTitle">
+  <header class="memo-search-header">
+    <h2 id="ledgerRecordsTitle">가계부 기록장</h2>
+    <button class="control header-action" id="ledgerRecordsClose" type="button" aria-label="기록장 닫기" autofocus>×</button>
+  </header>
+  <div class="ledger-report" id="ledgerRecordsBody"></div>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
@@ -895,8 +908,6 @@ byId('diaryClose').onclick = () => {
 const ledgerDialog = byId('ledgerDialog');
 let ledgerYear;
 let ledgerMonth;
-let ledgerPhoto = '';
-let ledgerPhotoPending = false;
 let ledgerPhotoRequest = 0;
 const ledgerForm = byId('ledgerEntryForm');
 const ledgerName = byId('ledgerName');
@@ -909,13 +920,22 @@ function showLedgerCameraOptions(show) {
   ledgerCameraOptions.hidden = !show;
   ledgerCameraButton.setAttribute('aria-expanded',String(show));
 }
-const ledgerPhotoPreview = byId('ledgerPhotoPreview');
 const ledgerPrefix = 'personal-calendar.ledger.';
 const ledgerKey = () => ledgerPrefix + key(ledgerYear,ledgerMonth,1).slice(0,7);
+function readLedgerMonth(key) {
+  const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+  return Array.isArray(value) ? {items:value,records:[]} : value;
+}
+function saveLedgerMonth(items,record) {
+  const key = ledgerKey();
+  const records = readLedgerMonth(key)?.records ?? [];
+  if (record) records.push({...record,at:new Date().toISOString()});
+  localStorage.setItem(key,JSON.stringify({items,records}));
+}
 function ledgerItems() {
   const currentKey = ledgerKey();
-  const saved = localStorage.getItem(currentKey);
-  if (saved !== null) return JSON.parse(saved);
+  const saved = readLedgerMonth(currentKey);
+  if (saved) return saved.items;
   let previousKey = '';
   for (let i = 0; i < localStorage.length; i++) {
     const candidate = localStorage.key(i);
@@ -924,7 +944,7 @@ function ledgerItems() {
     }
   }
   if (!previousKey) return [];
-  return JSON.parse(localStorage.getItem(previousKey)).map(({name,budget}) => (
+  return readLedgerMonth(previousKey).items.map(({name,budget}) => (
     Number.isSafeInteger(budget) ? {name,budget} : {name}
   ));
 }
@@ -1001,13 +1021,13 @@ function renderLedgerRows() {
             return;
           }
           current.splice(index,1);
-          localStorage.setItem(ledgerKey(),JSON.stringify(current));
+          saveLedgerMonth(current);
           ledgerStatus.textContent = '';
           renderLedgerRows();
           return;
         }
         current[index].name = updated;
-        localStorage.setItem(ledgerKey(),JSON.stringify(current));
+        saveLedgerMonth(current);
         savedName = updated;
         ledgerStatus.textContent = '';
       } catch {
@@ -1062,7 +1082,8 @@ function renderLedgerRows() {
           if (current[index]?.name !== savedName || (current[index][field] ?? null) !== (entry[field] ?? null)) throw new Error('Item changed');
           if (updated === null) delete current[index][field];
           else current[index][field] = updated;
-          localStorage.setItem(ledgerKey(),JSON.stringify(current));
+          const record = field === 'spent' ? {source:'manual',name:savedName,amount:updated} : null;
+          saveLedgerMonth(current,record);
           Object.assign(entry,{budget:current[index].budget,spent:current[index].spent});
           showRemaining();
           renderLedgerTotals(current);
@@ -1082,11 +1103,7 @@ function renderLedgerRows() {
 }
 function resetLedgerEntry() {
   ledgerPhotoRequest++;
-  ledgerPhotoPending = false;
-  ledgerPhoto = '';
   ledgerForm.reset();
-  ledgerPhotoPreview.hidden = true;
-  ledgerPhotoPreview.removeAttribute('src');
   ledgerStatus.textContent = '';
 }
 function renderLedger() {
@@ -1113,15 +1130,80 @@ byId('ledgerPrev').onclick = () => moveLedger(-1);
 byId('ledgerNext').onclick = () => moveLedger(1);
 byId('ledgerClose').onclick = () => ledgerDialog.close();
 const ledgerStatsDialog = byId('ledgerStatsDialog');
-byId('ledgerStats').onclick = () => {
+const ledgerRecordsDialog = byId('ledgerRecordsDialog');
+const ledgerSources = [['camera','영수증 촬영'],['photo','사진 불러오기'],['manual','직접 입력']];
+function appendLedgerReportText(parent,tag,text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function openLedgerReport(dialog,body,render) {
   showLedgerCameraOptions(false);
-  ledgerStatsDialog.showModal();
-};
+  body.replaceChildren();
+  appendLedgerReportText(body,'p',ledgerYear + '년 ' + (ledgerMonth + 1) + '월').className = 'report-month';
+  try {
+    render(body,ledgerItems(),readLedgerMonth(ledgerKey())?.records ?? []);
+  } catch {
+    appendLedgerReportText(body,'p','저장한 기록을 읽을 수 없습니다.');
+  }
+  dialog.showModal();
+}
+function renderLedgerRecords(body,items,records) {
+  if (!records.length) appendLedgerReportText(body,'p','이번 달에 남긴 기록이 없습니다.');
+  for (const [source,label] of ledgerSources) {
+    const matches = records.filter(record => record.source === source);
+    if (!matches.length) continue;
+    appendLedgerReportText(body,'h3',label);
+    const list = document.createElement('ul');
+    for (const record of matches.slice().reverse()) {
+      const item = document.createElement('li');
+      if (record.photo) {
+        const details = document.createElement('details');
+        appendLedgerReportText(details,'summary','영수증 보기');
+        const photo = document.createElement('img');
+        photo.src = record.photo;
+        photo.alt = '영수증 사진';
+        details.append(photo);
+        item.append(details);
+      } else {
+        appendLedgerReportText(item,'strong',record.name + ' · ' + (record.amount === null ? '실사용 입력 지움' : formatLedgerWon(record.amount)));
+      }
+      const time = appendLedgerReportText(item,'time',koreanDate.format(new Date(record.at)));
+      time.dateTime = record.at;
+      list.append(item);
+    }
+    body.append(list);
+  }
+}
+function renderLedgerStats(body,items,records) {
+  let budget = 0n;
+  let spent = 0n;
+  for (const item of items) {
+    budget += BigInt(item.budget ?? 0);
+    spent += BigInt(item.spent ?? 0);
+  }
+  const summary = document.createElement('dl');
+  for (const [label,value] of [
+    ['예산 합계',formatLedgerBudget(budget)],['실사용 합계',formatLedgerWon(spent)],
+    ['남은돈',formatLedgerWon(budget-spent)],
+    ...ledgerSources.map(([source,label]) => [label,records.filter(record => record.source === source).length + '건'])
+  ]) {
+    appendLedgerReportText(summary,'dt',label);
+    appendLedgerReportText(summary,'dd',value);
+  }
+  body.append(summary);
+  if (items.length) {
+    appendLedgerReportText(body,'h3','항목별 실사용');
+    const list = document.createElement('ul');
+    for (const item of items) appendLedgerReportText(list,'li',item.name + ' · ' + formatLedgerWon(item.spent ?? 0));
+    body.append(list);
+  }
+}
+byId('ledgerStats').onclick = () => openLedgerReport(ledgerStatsDialog,byId('ledgerStatsBody'),renderLedgerStats);
 byId('ledgerStatsClose').onclick = () => ledgerStatsDialog.close();
-byId('ledgerRecord').onclick = () => {
-  showLedgerCameraOptions(false);
-  ledgerName.focus();
-};
+byId('ledgerRecord').onclick = () => openLedgerReport(ledgerRecordsDialog,byId('ledgerRecordsBody'),renderLedgerRecords);
+byId('ledgerRecordsClose').onclick = () => ledgerRecordsDialog.close();
 ledgerCameraButton.onclick = () => showLedgerCameraOptions(ledgerCameraOptions.hidden);
 byId('ledgerTakePhoto').onclick = () => {
   showLedgerCameraOptions(false);
@@ -1136,7 +1218,6 @@ async function loadLedgerPhoto(event) {
   const file = input.files[0];
   if (!file) return;
   const request = ++ledgerPhotoRequest;
-  ledgerPhotoPending = true;
   const url = URL.createObjectURL(file);
   try {
     const photo = new Image();
@@ -1148,16 +1229,15 @@ async function loadLedgerPhoto(event) {
     canvas.width = Math.max(1,Math.round(photo.naturalWidth * scale));
     canvas.height = Math.max(1,Math.round(photo.naturalHeight * scale));
     canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height);
-    ledgerPhoto = canvas.toDataURL('image/jpeg',.72);
-    ledgerPhotoPreview.src = ledgerPhoto;
-    ledgerPhotoPreview.hidden = false;
-    ledgerStatus.textContent = '';
+    const photoData = canvas.toDataURL('image/jpeg',.72);
+    const source = input === ledgerCameraInput ? 'camera' : 'photo';
+    saveLedgerMonth(ledgerItems(),{source,photo:photoData});
+    ledgerStatus.textContent = '영수증을 기록장에 저장했습니다.';
   } catch {
-    if (request === ledgerPhotoRequest) ledgerStatus.textContent = '사진을 열 수 없습니다.';
+    if (request === ledgerPhotoRequest) ledgerStatus.textContent = '사진을 처리하거나 저장하지 못했습니다.';
   } finally {
     URL.revokeObjectURL(url);
     if (request === ledgerPhotoRequest) {
-      ledgerPhotoPending = false;
       input.value = '';
     }
   }
@@ -1166,11 +1246,11 @@ ledgerCameraInput.onchange = loadLedgerPhoto;
 ledgerPhotoInput.onchange = loadLedgerPhoto;
 function addLedgerItem() {
   const name = ledgerName.value.trim();
-  if (!name || ledgerPhotoPending) return;
+  if (!name) return;
   try {
     const items = ledgerItems();
-    items.push(ledgerPhoto ? {name,photo:ledgerPhoto} : {name});
-    localStorage.setItem(ledgerKey(),JSON.stringify(items));
+    items.push({name});
+    saveLedgerMonth(items);
   } catch {
     ledgerStatus.textContent = '항목을 저장하지 못했습니다.';
     return;
