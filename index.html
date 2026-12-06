@@ -48,7 +48,8 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-camera-options{position:fixed;z-index:2;inset:auto 0 calc(66px + env(safe-area-inset-bottom));max-width:448px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border:1px solid #dcebf5;border-radius:12px;background:#f2f9fe}
 #ledgerEntryForm{margin:0}
 .ledger-item-name{width:100%;min-width:0;min-height:28px;font:inherit;color:inherit;padding:3px 0;border:0;background:transparent;text-align:center;caret-color:#24553a}
-.ledger-item-name:focus{outline:0;box-shadow:inset 0 -1px #76a9c9}
+.ledger-item-name:focus{outline:0}
+.ledger-item-name:focus::placeholder{color:transparent}
 .ledger-summary tfoot td{border-top:1px solid #e6eff5}
 #ledgerPhotoPreview{margin:4px auto 0}
 #ledgerPhotoPreview,.ledger-receipt{display:block;width:42px;height:42px;object-fit:cover;border-radius:6px}
@@ -62,7 +63,7 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-summary table{width:100%;border-spacing:0;border:1px solid #dcebf5;border-radius:10px;overflow:hidden;background:#fff;font-size:13px}
 .ledger-summary th,.ledger-summary td{padding:10px 5px;text-align:center}
 .ledger-summary th{background:#e6f2fa;white-space:nowrap}
-.ledger-summary td{color:#536157}
+.ledger-summary td{padding-block:5px;color:#536157}
 #diaryPage{display:grid;grid-template-rows:auto auto 1fr;width:100%;max-width:480px;min-height:100dvh;margin:auto;background:#f2f9fe;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 4px;padding-top:10px;align-items:center;grid-auto-rows:minmax(61px,1fr);text-align:center}
 .diary-day{min-width:0;border:0;padding:0;background:transparent;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
