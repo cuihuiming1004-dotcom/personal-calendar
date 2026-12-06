@@ -43,11 +43,13 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin-bottom:16px}
 .ledger-header .record-nav{min-width:0}
 #ledgerTitle{font-size:clamp(14px,4vw,20px);white-space:nowrap}
-.ledger-menu{position:fixed;inset:auto 0 0;max-width:480px;margin-inline:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dcebf5;background:#f2f9fe}
-.ledger-menu button{background:#e3eef5;color:#435f72;font-weight:700}
+.ledger-menu{position:fixed;inset:auto 0 0;max-width:480px;margin-inline:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dcebf5;background:#f2f9fe}
+.ledger-menu button{background:#e3eef5;color:#435f72;font-size:14px;font-weight:700;white-space:nowrap}
+#ledgerStatsDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;border-radius:16px;background:#f2f9fe}
+#ledgerStatsDialog .memo-search-header{margin-bottom:0}
 .ledger-camera-options{position:fixed;z-index:2;inset:auto 0 calc(66px + env(safe-area-inset-bottom));max-width:448px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border:1px solid #dcebf5;border-radius:12px;background:#f2f9fe}
 #ledgerEntryForm{margin:0}
-.ledger-item-name{width:100%;min-width:0;min-height:28px;font:inherit;color:inherit;padding:3px 0;border:0;background:transparent;text-align:center;caret-color:#24553a}
+.ledger-item-name{width:100%;min-width:0;min-height:26px;font:inherit;color:inherit;padding:2px 0;border:0;background:transparent;text-align:center;caret-color:#24553a}
 .ledger-item-name:focus{outline:0}
 .ledger-item-name:focus::placeholder{color:transparent}
 .ledger-summary tfoot td{border-top:1px solid #e6eff5}
@@ -63,7 +65,7 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-summary table{width:100%;border-spacing:0;border:1px solid #dcebf5;border-radius:10px;overflow:hidden;background:#fff;font-size:13px}
 .ledger-summary th,.ledger-summary td{padding:10px 5px;text-align:center}
 .ledger-summary th{background:#e6f2fa;white-space:nowrap}
-.ledger-summary td{padding-block:5px;color:#536157}
+.ledger-summary td{padding-block:3px;color:#536157}
 #diaryPage{display:grid;grid-template-rows:auto auto 1fr;width:100%;max-width:480px;min-height:100dvh;margin:auto;background:#f2f9fe;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 4px;padding-top:10px;align-items:center;grid-auto-rows:minmax(61px,1fr);text-align:center}
 .diary-day{min-width:0;border:0;padding:0;background:transparent;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
@@ -274,12 +276,19 @@ dialog::backdrop{background:#17261b70}
   <nav class="ledger-menu" aria-label="가계부 메뉴">
     <button class="control" id="ledgerCamera" type="button" aria-expanded="false" aria-controls="ledgerCameraOptions">카메라</button>
     <button class="control" id="ledgerRecord" type="button">기록</button>
+    <button class="control" id="ledgerStats" type="button">통계</button>
     <button class="control" id="ledgerClose" type="button" autofocus>뒤로가기</button>
   </nav>
   <div class="ledger-camera-options" id="ledgerCameraOptions" role="group" aria-label="사진 추가 방법" hidden>
     <button class="control" type="button" id="ledgerTakePhoto">촬영</button>
     <button class="control" type="button" id="ledgerChoosePhoto">사진 불러오기</button>
   </div>
+</dialog>
+<dialog id="ledgerStatsDialog" aria-labelledby="ledgerStatsTitle">
+  <header class="memo-search-header">
+    <h2 id="ledgerStatsTitle">통계</h2>
+    <button class="control header-action" id="ledgerStatsClose" type="button" aria-label="통계 닫기" autofocus>×</button>
+  </header>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
@@ -985,6 +994,12 @@ byId('ledgerOpen').onclick = () => {
 byId('ledgerPrev').onclick = () => moveLedger(-1);
 byId('ledgerNext').onclick = () => moveLedger(1);
 byId('ledgerClose').onclick = () => ledgerDialog.close();
+const ledgerStatsDialog = byId('ledgerStatsDialog');
+byId('ledgerStats').onclick = () => {
+  showLedgerCameraOptions(false);
+  ledgerStatsDialog.showModal();
+};
+byId('ledgerStatsClose').onclick = () => ledgerStatsDialog.close();
 byId('ledgerRecord').onclick = () => {
   showLedgerCameraOptions(false);
   ledgerName.focus();
