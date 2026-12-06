@@ -1181,12 +1181,19 @@ function renderLedgerRecords(body,items,records) {
         remove.className = 'control receipt-delete';
         remove.setAttribute('aria-label','이 영수증 삭제');
         remove.addEventListener('click',() => {
-          if (!window.confirm('이 영수증을 삭제할까요? 이미 합산한 실사용 금액은 유지됩니다.')) return;
+          const prompt = record.applied
+            ? '이 영수증을 삭제하고 실사용에서 ' + formatLedgerWon(record.amount) + '을 차감할까요?'
+            : '이 영수증을 삭제할까요?';
+          if (!window.confirm(prompt)) return;
           try {
             deleteLedgerReceipt(ledgerKey(),index,record.photo);
+            renderLedgerRows();
             refreshLedgerRecords();
-          } catch {
-            appendLedgerReportText(item,'p','영수증을 삭제하지 못했습니다. 기록장을 다시 열어 주세요.').setAttribute('role','status');
+          } catch (error) {
+            const message = error.message === 'Ambiguous receipt item'
+              ? '같은 이름의 항목이 있어 차감할 항목을 확인할 수 없습니다.'
+              : '영수증을 삭제하지 못했습니다. 기록장을 다시 열어 주세요.';
+            appendLedgerReportText(item,'p',message).setAttribute('role','status');
           }
         });
       } else {
@@ -1286,7 +1293,14 @@ function renderReceiptEntry(parent,items,index,record) {
 }
 function deleteLedgerReceipt(monthKey,index,photo) {
   const month = readLedgerMonth(monthKey);
-  if (!photo || month?.records[index]?.photo !== photo) throw new Error('Receipt changed');
+  const receipt = month?.records[index];
+  if (!photo || receipt?.photo !== photo) throw new Error('Receipt changed');
+  if (receipt.applied) {
+    const matches = month.items.filter(item => receipt.itemId ? item.receiptItemId === receipt.itemId : item.name === receipt.name);
+    if (matches.length > 1) throw new Error('Ambiguous receipt item');
+    const item = matches[0];
+    if (item) item.spent = Math.max(0,(item.spent ?? 0) - receipt.amount);
+  }
   // Keep other receipt indexes stable while image recognition runs.
   month.records[index] = {};
   localStorage.setItem(monthKey,JSON.stringify(month));
@@ -1301,7 +1315,8 @@ function applyLedgerReceipt(monthKey,index,itemIndex,name,amount) {
   const total = (item.spent ?? 0) + amount;
   if (!Number.isSafeInteger(total)) throw new Error('Amount out of range');
   item.spent = total;
-  Object.assign(record,{applied:true,name,amount});
+  item.receiptItemId ??= Array.from(crypto.getRandomValues(new Uint32Array(4)),part => part.toString(16).padStart(8,'0')).join('');
+  Object.assign(record,{applied:true,name,amount,itemId:item.receiptItemId});
   localStorage.setItem(monthKey,JSON.stringify(month));
 }
 function suggestLedgerReceipt(text,items) {
