@@ -39,7 +39,18 @@ h1{margin:0;font-size:28px;text-align:left}
 .record-memo::before{content:'';position:absolute;inset:7px auto 7px 4px;width:4px;border-radius:4px;background:#76a9c9}
 .record-memo:nth-child(3n + 2)::before{background:#a390c8}
 .record-memo:nth-child(3n)::before{background:#83b29e}
-#ledgerDialog{inset:0;margin:auto;width:calc(100% - 20px);max-width:460px;max-height:calc(100dvh - 24px);border-radius:16px}
+#ledgerDialog{inset:0;margin:auto;width:100%;max-width:480px;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#f2f9fe;padding-top:calc(20px + env(safe-area-inset-top))}
+.ledger-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin-bottom:16px}
+.ledger-header .record-nav{min-width:0}
+#ledgerTitle{font-size:clamp(14px,4vw,20px);white-space:nowrap}
+#ledgerClose{grid-column:3;border:0;background:transparent}
+.ledger-budget{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 20px;padding:14px;border:1px solid #dcebf5;border-radius:12px;background:#fff}
+.ledger-budget strong{font-size:20px;font-variant-numeric:tabular-nums}
+.ledger-summary h3{margin:0 0 8px;font-size:16px}
+.ledger-summary table{width:100%;border-spacing:0;border:1px solid #dcebf5;border-radius:10px;overflow:hidden;background:#fff;font-size:13px}
+.ledger-summary th,.ledger-summary td{padding:10px 5px;text-align:center}
+.ledger-summary th{background:#e6f2fa;white-space:nowrap}
+.ledger-summary td{color:#536157}
 #diaryPage{display:grid;grid-template-rows:auto auto 1fr;width:100%;max-width:480px;min-height:100dvh;margin:auto;background:#f2f9fe;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 4px;padding-top:10px;align-items:center;grid-auto-rows:minmax(61px,1fr);text-align:center}
 .diary-day{min-width:0;border:0;padding:0;background:transparent;display:grid;justify-items:center;gap:4px;font-size:13px;color:#536157}
@@ -220,10 +231,22 @@ dialog::backdrop{background:#17261b70}
   </form>
 </dialog>
 <dialog id="ledgerDialog" aria-labelledby="ledgerTitle">
-  <header class="memo-search-header">
-    <h2 id="ledgerTitle">가계부</h2>
+  <header class="ledger-header">
+    <nav class="record-nav" aria-label="가계부 월 이동">
+      <button class="control" id="ledgerPrev" type="button" aria-label="이전 달"><span aria-hidden="true">〈</span></button>
+      <h2 id="ledgerTitle" aria-live="polite"></h2>
+      <button class="control" id="ledgerNext" type="button" aria-label="다음 달"><span aria-hidden="true">〉</span></button>
+    </nav>
     <button class="control header-action" id="ledgerClose" type="button" aria-label="가계부 닫기" autofocus>×</button>
   </header>
+  <p class="ledger-budget"><span>전체 예산금액</span><strong>0원</strong></p>
+  <section class="ledger-summary" aria-labelledby="ledgerSummaryTitle">
+    <h3 id="ledgerSummaryTitle">항목별 살림 현황</h3>
+    <table aria-labelledby="ledgerSummaryTitle">
+      <thead><tr><th scope="col">항목</th><th scope="col">예산</th><th scope="col">사용회수</th><th scope="col">남은돈</th></tr></thead>
+      <tbody><tr><td colspan="4">등록된 항목이 없습니다.</td></tr></tbody>
+    </table>
+  </section>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
@@ -819,7 +842,26 @@ byId('diaryClose').onclick = () => {
   }
 };
 const ledgerDialog = byId('ledgerDialog');
-byId('ledgerOpen').onclick = () => ledgerDialog.showModal();
+let ledgerYear;
+let ledgerMonth;
+function renderLedger() {
+  byId('ledgerTitle').textContent = ledgerYear + '.' + String(ledgerMonth + 1).padStart(2,'0') + '월 가계부';
+  byId('ledgerPrev').disabled = ledgerYear === firstYear && ledgerMonth === 0;
+  byId('ledgerNext').disabled = ledgerYear === lastYear && ledgerMonth === 11;
+}
+function moveLedger(delta) {
+  const date = seoulNoon(ledgerYear,ledgerMonth + delta,1);
+  ledgerYear = date.getUTCFullYear();
+  ledgerMonth = date.getUTCMonth();
+  renderLedger();
+}
+byId('ledgerOpen').onclick = () => {
+  [ledgerYear,ledgerMonth] = [year,month];
+  renderLedger();
+  ledgerDialog.showModal();
+};
+byId('ledgerPrev').onclick = () => moveLedger(-1);
+byId('ledgerNext').onclick = () => moveLedger(1);
 byId('ledgerClose').onclick = () => ledgerDialog.close();
 byId('memoSearchClose').onclick = () => memoSearchDialog.close();
 document.addEventListener('click', event => {
