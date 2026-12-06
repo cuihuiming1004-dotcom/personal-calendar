@@ -46,9 +46,11 @@ h1{margin:0;font-size:28px;text-align:left}
 .ledger-menu{position:fixed;inset:auto 0 0;max-width:480px;margin-inline:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dcebf5;background:#f2f9fe}
 .ledger-menu button{background:#e3eef5;color:#435f72;font-weight:700}
 .ledger-camera-options{position:fixed;z-index:2;inset:auto 0 calc(66px + env(safe-area-inset-bottom));max-width:448px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border:1px solid #dcebf5;border-radius:12px;background:#f2f9fe}
-#ledgerEntryForm{display:grid;gap:6px;margin-top:12px}
-#ledgerName{width:100%;font:inherit;color:inherit;padding:10px 12px;caret-color:#24553a}
-#ledgerName:focus{outline:2px solid #76a9c9;outline-offset:1px}
+#ledgerEntryForm{margin:0}
+.ledger-item-name{width:100%;min-width:0;min-height:28px;font:inherit;color:inherit;padding:3px 0;border:0;background:transparent;text-align:center;caret-color:#24553a}
+.ledger-item-name:focus{outline:0;box-shadow:inset 0 -1px #76a9c9}
+.ledger-summary tfoot td{border-top:1px solid #e6eff5}
+#ledgerPhotoPreview{margin:4px auto 0}
 #ledgerPhotoPreview,.ledger-receipt{display:block;width:42px;height:42px;object-fit:cover;border-radius:6px}
 .ledger-receipt{margin:4px auto 0}
 #ledgerStatus{color:#a0202e;font-size:13px}
@@ -254,12 +256,17 @@ dialog::backdrop{background:#17261b70}
     <table aria-labelledby="ledgerSummaryTitle">
       <thead><tr><th scope="col">항목</th><th scope="col">예산</th><th scope="col">사용회수</th><th scope="col">남은돈</th></tr></thead>
       <tbody id="ledgerRows"></tbody>
+      <tfoot><tr>
+        <td>
+          <form id="ledgerEntryForm">
+            <input class="ledger-item-name" id="ledgerName" aria-label="새 항목 이름" placeholder="항목 입력" size="1" enterkeyhint="done" required>
+            <img id="ledgerPhotoPreview" alt="추가할 사진" hidden>
+          </form>
+        </td>
+        <td></td><td></td><td></td>
+      </tr></tfoot>
     </table>
   </section>
-  <form id="ledgerEntryForm">
-    <input class="control" id="ledgerName" aria-label="항목 이름" placeholder="항목 이름을 입력하고 Enter" enterkeyhint="done" required>
-    <img id="ledgerPhotoPreview" alt="추가할 사진" hidden>
-  </form>
   <p id="ledgerStatus" role="status"></p>
   <input id="ledgerCameraInput" type="file" accept="image/*" capture="environment" hidden>
   <input id="ledgerPhotoInput" type="file" accept="image/*" hidden>
@@ -892,19 +899,49 @@ function renderLedgerRows() {
   const rows = byId('ledgerRows');
   rows.replaceChildren();
   let items;
-  let emptyMessage = '등록된 항목이 없습니다.';
   try { items = ledgerItems(); }
-  catch { items = []; emptyMessage = '저장한 항목을 읽을 수 없습니다.'; }
-  if (!items.length) {
-    const row = rows.insertRow();
-    const cell = row.insertCell();
+  catch {
+    const cell = rows.insertRow().insertCell();
     cell.colSpan = 4;
-    cell.textContent = emptyMessage;
+    cell.textContent = '저장한 항목을 읽을 수 없습니다.';
+    return;
   }
-  for (const {name,photo} of items) {
+  for (const [index,entry] of items.entries()) {
+    const {photo} = entry;
+    let savedName = entry.name;
     const row = rows.insertRow();
     const label = row.insertCell();
-    label.textContent = name;
+    const input = document.createElement('input');
+    input.className = 'ledger-item-name';
+    input.size = 1;
+    input.enterKeyHint = 'done';
+    input.value = savedName;
+    input.setAttribute('aria-label',(index + 1) + '번째 항목 이름');
+    input.addEventListener('change',() => {
+      const updated = input.value.trim();
+      if (!updated || updated === savedName) {
+        input.value = savedName;
+        return;
+      }
+      try {
+        const current = ledgerItems();
+        if (current[index]?.name !== savedName) throw new Error('Item changed');
+        current[index].name = updated;
+        localStorage.setItem(ledgerKey(),JSON.stringify(current));
+        savedName = updated;
+        ledgerStatus.textContent = '';
+      } catch {
+        ledgerStatus.textContent = '항목 이름을 수정하지 못했습니다.';
+      }
+      input.value = savedName;
+    });
+    input.addEventListener('keydown',event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        input.blur();
+      }
+    });
+    label.append(input);
     if (photo) {
       const receipt = document.createElement('img');
       receipt.className = 'ledger-receipt';
