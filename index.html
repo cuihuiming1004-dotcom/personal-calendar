@@ -45,8 +45,10 @@ h1{margin:0;font-size:28px;text-align:left}
 #ledgerTitle{font-size:clamp(14px,4vw,20px);white-space:nowrap}
 .ledger-menu{position:fixed;inset:auto 0 0;max-width:480px;margin-inline:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dcebf5;background:#f2f9fe}
 .ledger-menu button{background:#e3eef5;color:#435f72;font-weight:700}
+.ledger-camera-options{position:fixed;z-index:2;inset:auto 0 calc(66px + env(safe-area-inset-bottom));max-width:448px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border:1px solid #dcebf5;border-radius:12px;background:#f2f9fe}
 #ledgerEntryForm{display:grid;gap:6px;margin-top:12px}
-#ledgerName{width:100%;font:inherit;color:inherit;padding:10px 12px}
+#ledgerName{width:100%;font:inherit;color:inherit;padding:10px 12px;caret-color:#24553a}
+#ledgerName:focus{outline:2px solid #76a9c9;outline-offset:1px}
 #ledgerPhotoPreview,.ledger-receipt{display:block;width:42px;height:42px;object-fit:cover;border-radius:6px}
 .ledger-receipt{margin:4px auto 0}
 #ledgerStatus{color:#a0202e;font-size:13px}
@@ -254,17 +256,22 @@ dialog::backdrop{background:#17261b70}
       <tbody id="ledgerRows"></tbody>
     </table>
   </section>
-  <form id="ledgerEntryForm" hidden>
+  <form id="ledgerEntryForm">
     <input class="control" id="ledgerName" aria-label="항목 이름" placeholder="항목 이름을 입력하고 Enter" enterkeyhint="done" required>
     <img id="ledgerPhotoPreview" alt="추가할 사진" hidden>
   </form>
   <p id="ledgerStatus" role="status"></p>
   <input id="ledgerCameraInput" type="file" accept="image/*" capture="environment" hidden>
+  <input id="ledgerPhotoInput" type="file" accept="image/*" hidden>
   <nav class="ledger-menu" aria-label="가계부 메뉴">
-    <button class="control" id="ledgerCamera" type="button">카메라</button>
+    <button class="control" id="ledgerCamera" type="button" aria-expanded="false" aria-controls="ledgerCameraOptions">카메라</button>
     <button class="control" id="ledgerRecord" type="button">기록</button>
     <button class="control" id="ledgerClose" type="button" autofocus>뒤로가기</button>
   </nav>
+  <div class="ledger-camera-options" id="ledgerCameraOptions" role="group" aria-label="사진 추가 방법" hidden>
+    <button class="control" type="button" id="ledgerTakePhoto">촬영</button>
+    <button class="control" type="button" id="ledgerChoosePhoto">사진 불러오기</button>
+  </div>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
@@ -869,6 +876,13 @@ const ledgerForm = byId('ledgerEntryForm');
 const ledgerName = byId('ledgerName');
 const ledgerStatus = byId('ledgerStatus');
 const ledgerCameraInput = byId('ledgerCameraInput');
+const ledgerPhotoInput = byId('ledgerPhotoInput');
+const ledgerCameraButton = byId('ledgerCamera');
+const ledgerCameraOptions = byId('ledgerCameraOptions');
+function showLedgerCameraOptions(show) {
+  ledgerCameraOptions.hidden = !show;
+  ledgerCameraButton.setAttribute('aria-expanded',String(show));
+}
 const ledgerPhotoPreview = byId('ledgerPhotoPreview');
 const ledgerKey = () => 'personal-calendar.ledger.' + key(ledgerYear,ledgerMonth,1).slice(0,7);
 function ledgerItems() {
@@ -926,7 +940,7 @@ function moveLedger(delta) {
 byId('ledgerOpen').onclick = () => {
   [ledgerYear,ledgerMonth] = [year,month];
   resetLedgerEntry();
-  ledgerForm.hidden = true;
+  showLedgerCameraOptions(false);
   renderLedger();
   ledgerDialog.showModal();
 };
@@ -934,12 +948,21 @@ byId('ledgerPrev').onclick = () => moveLedger(-1);
 byId('ledgerNext').onclick = () => moveLedger(1);
 byId('ledgerClose').onclick = () => ledgerDialog.close();
 byId('ledgerRecord').onclick = () => {
-  ledgerForm.hidden = false;
+  showLedgerCameraOptions(false);
   ledgerName.focus();
 };
-byId('ledgerCamera').onclick = () => ledgerCameraInput.click();
-ledgerCameraInput.onchange = async () => {
-  const file = ledgerCameraInput.files[0];
+ledgerCameraButton.onclick = () => showLedgerCameraOptions(ledgerCameraOptions.hidden);
+byId('ledgerTakePhoto').onclick = () => {
+  showLedgerCameraOptions(false);
+  ledgerCameraInput.click();
+};
+byId('ledgerChoosePhoto').onclick = () => {
+  showLedgerCameraOptions(false);
+  ledgerPhotoInput.click();
+};
+async function loadLedgerPhoto(event) {
+  const input = event.currentTarget;
+  const file = input.files[0];
   if (!file) return;
   const request = ++ledgerPhotoRequest;
   ledgerPhotoPending = true;
@@ -957,7 +980,6 @@ ledgerCameraInput.onchange = async () => {
     ledgerPhoto = canvas.toDataURL('image/jpeg',.72);
     ledgerPhotoPreview.src = ledgerPhoto;
     ledgerPhotoPreview.hidden = false;
-    ledgerForm.hidden = false;
     ledgerStatus.textContent = '';
   } catch {
     if (request === ledgerPhotoRequest) ledgerStatus.textContent = '사진을 열 수 없습니다.';
@@ -965,10 +987,12 @@ ledgerCameraInput.onchange = async () => {
     URL.revokeObjectURL(url);
     if (request === ledgerPhotoRequest) {
       ledgerPhotoPending = false;
-      ledgerCameraInput.value = '';
+      input.value = '';
     }
   }
-};
+}
+ledgerCameraInput.onchange = loadLedgerPhoto;
+ledgerPhotoInput.onchange = loadLedgerPhoto;
 ledgerForm.onsubmit = event => {
   event.preventDefault();
   const name = ledgerName.value.trim();
