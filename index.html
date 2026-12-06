@@ -979,7 +979,7 @@ function renderLedgerRows() {
     budget.inputMode = 'numeric';
     budget.enterKeyHint = 'done';
     budget.size = 1;
-    budget.placeholder = '예산 입력';
+    budget.placeholder = '0';
     budget.setAttribute('aria-label',(index + 1) + '번째 항목 예산');
     const showBudget = () => { budget.value = savedBudget === null ? '' : formatLedgerWon(savedBudget); };
     showBudget();
